@@ -1,0 +1,116 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Profissional {
+  id                  String    @id @default(uuid())
+  email               String    @unique
+  nome                String
+  crp                 String
+  telefone            String?
+  avatarUrl           String?
+  valorSessaoPadrao   Decimal   @default(0) @db.Decimal(10, 2)
+  duracaoPadraoMin    Int       @default(50)
+  horariosDisponiveis Json?
+  onboardingFeito     Boolean   @default(false)
+  criadoEm            DateTime  @default(now())
+  atualizadoEm        DateTime  @updatedAt
+
+  pacientes   Paciente[]
+  sessoes     Sessao[]
+  prontuarios Prontuario[]
+  cobrancas   Cobranca[]
+
+  @@index([email])
+}
+
+model Paciente {
+  id             String       @id @default(uuid())
+  profissionalId String
+  profissional   Profissional @relation(fields: [profissionalId], references: [id])
+  nome           String
+  telefone       String?
+  email          String?
+  dataNascimento DateTime?
+  observacoes    String?
+  arquivado      Boolean      @default(false)
+  criadoEm       DateTime     @default(now())
+  atualizadoEm   DateTime     @updatedAt
+
+  sessoes     Sessao[]
+  prontuarios Prontuario[]
+  cobrancas   Cobranca[]
+
+  @@index([profissionalId])
+  @@index([nome])
+}
+
+model Sessao {
+  id             String       @id @default(uuid())
+  profissionalId String
+  profissional   Profissional @relation(fields: [profissionalId], references: [id])
+  pacienteId     String
+  paciente       Paciente     @relation(fields: [pacienteId], references: [id])
+  dataHora       DateTime
+  duracaoMin     Int          @default(50)
+  valor          Decimal      @db.Decimal(10, 2)
+  status         String       @default("agendada")
+  audioUrl       String?
+  criadoEm       DateTime     @default(now())
+  atualizadoEm   DateTime     @updatedAt
+
+  prontuario Prontuario?
+  cobranca   Cobranca?
+
+  @@index([profissionalId])
+  @@index([pacienteId])
+  @@index([dataHora])
+  @@index([status])
+}
+
+model Prontuario {
+  id             String       @id @default(uuid())
+  sessaoId       String       @unique
+  sessao         Sessao       @relation(fields: [sessaoId], references: [id])
+  profissionalId String
+  profissional   Profissional @relation(fields: [profissionalId], references: [id])
+  pacienteId     String
+  paciente       Paciente     @relation(fields: [pacienteId], references: [id])
+  dados          String?
+  avaliacao      String?
+  plano          String?
+  transcricao    String?
+  geradoPorIA    Boolean      @default(false)
+  criadoEm       DateTime     @default(now())
+  atualizadoEm   DateTime     @updatedAt
+
+  @@index([profissionalId])
+  @@index([pacienteId])
+}
+
+model Cobranca {
+  id                   String       @id @default(uuid())
+  profissionalId       String
+  profissional         Profissional @relation(fields: [profissionalId], references: [id])
+  pacienteId           String
+  paciente             Paciente     @relation(fields: [pacienteId], references: [id])
+  sessaoId             String?      @unique
+  sessao               Sessao?      @relation(fields: [sessaoId], references: [id])
+  valor                Decimal      @db.Decimal(10, 2)
+  status               String       @default("pendente")
+  metodoPagamento      String?
+  asaasCobrancaId      String?
+  asaasPixQrCode       String?
+  asaasPixQrCodeImagem String?
+  paidAt               DateTime?
+  criadoEm             DateTime     @default(now())
+  atualizadoEm         DateTime     @updatedAt
+
+  @@index([profissionalId])
+  @@index([status])
+}
