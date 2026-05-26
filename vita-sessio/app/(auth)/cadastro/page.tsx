@@ -3,13 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Button } from "@/components/ui/button";
+import { AlertCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabaseCliente } from "@/lib/supabase";
 
 const esquemaCadastro = z
@@ -64,7 +64,14 @@ export default function PaginaCadastro() {
     });
 
     if (erroAuth) {
-      setErroServidor("Erro ao criar conta. Verifique os dados e tente novamente.");
+      const msg = erroAuth.message.toLowerCase();
+      if (msg.includes("already registered") || msg.includes("already been registered")) {
+        setErroServidor("Este email já está cadastrado. Tente fazer login.");
+      } else if (msg.includes("signups not allowed") || msg.includes("signup is disabled")) {
+        setErroServidor("Cadastro desabilitado. Entre em contato com o suporte.");
+      } else {
+        setErroServidor(erroAuth.message);
+      }
       setCarregando(false);
       return;
     }
@@ -88,97 +95,156 @@ export default function PaginaCadastro() {
     roteador.push("/onboarding");
   }
 
+  const inputClass =
+    "h-10 border border-[#D4C5C0] bg-white rounded-md focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:border-[#C9847A] transition-all duration-200";
+
+  const labelClass =
+    "text-xs font-medium tracking-widest uppercase text-[#1E2A3A]/60";
+
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 px-4 py-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-gray-900">Vita Sessio</h1>
-        <p className="text-sm text-gray-500 text-center mt-1">Gestão para psicólogas</p>
+    <div className="grid md:grid-cols-2 min-h-screen">
+      {/* Painel esquerdo — navy, visível apenas em desktop */}
+      <div className="hidden md:flex flex-col items-center justify-center bg-[#1E2A3A] gap-6 px-16">
+        <Image src="/Logo.svg" alt="Vita Sessio" width={220} height={80} unoptimized priority style={{ height: "auto" }} />
+        <p className="font-display text-2xl text-[#F7F4F2] text-center leading-loose mt-2">
+          Sua clínica,<br />organizada com cuidado.
+        </p>
+        <div className="border-t border-white/10 w-16" />
       </div>
 
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle className="text-xl">Criar sua conta</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit(aoSubmeter)} className="space-y-4">
-            <div className="space-y-1">
-              <Label htmlFor="nome">Nome completo</Label>
-              <Input id="nome" placeholder="Dra. Ana Silva" {...register("nome")} />
+      {/* Painel direito — formulário */}
+      <div className="bg-[#F7F4F2] flex flex-col justify-center min-h-screen md:min-h-0">
+        <div className="w-full max-w-md mx-auto px-8 py-14">
+
+          {/* Logo mobile */}
+          <div className="md:hidden flex justify-center mb-10">
+            <Image src="/Logo.svg" alt="Vita Sessio" width={160} height={58} unoptimized priority style={{ height: "auto" }} />
+          </div>
+
+          <h1 className="font-display text-2xl text-[#1E2A3A] mb-8">
+            Criar sua conta
+          </h1>
+
+          <form onSubmit={handleSubmit(aoSubmeter)} className="space-y-5">
+            <div className="space-y-1.5">
+              <Label htmlFor="nome" className={labelClass}>
+                Nome completo
+              </Label>
+              <Input
+                id="nome"
+                placeholder="Dra. Ana Silva"
+                className={inputClass}
+                {...register("nome")}
+              />
               {errors.nome && (
-                <p className="text-sm text-red-500">{errors.nome.message}</p>
+                <p className="text-sm text-[#C0392B]">
+                  <AlertCircle size={13} className="inline mr-1" />
+                  {errors.nome.message}
+                </p>
               )}
             </div>
 
-            <div className="space-y-1">
-              <Label htmlFor="crp">CRP</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="crp" className={labelClass}>
+                CRP
+              </Label>
               <Input
                 id="crp"
                 placeholder="06/123456"
                 maxLength={9}
+                className={inputClass}
                 {...register("crp")}
                 onChange={aoDigitarCRP}
               />
               {errors.crp && (
-                <p className="text-sm text-red-500">{errors.crp.message}</p>
+                <p className="text-sm text-[#C0392B]">
+                  <AlertCircle size={13} className="inline mr-1" />
+                  {errors.crp.message}
+                </p>
               )}
             </div>
 
-            <div className="space-y-1">
-              <Label htmlFor="email">Email</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="email" className={labelClass}>
+                Email
+              </Label>
               <Input
                 id="email"
                 type="email"
                 placeholder="sua@email.com"
+                className={inputClass}
                 {...register("email")}
               />
               {errors.email && (
-                <p className="text-sm text-red-500">{errors.email.message}</p>
+                <p className="text-sm text-[#C0392B]">
+                  <AlertCircle size={13} className="inline mr-1" />
+                  {errors.email.message}
+                </p>
               )}
             </div>
 
-            <div className="space-y-1">
-              <Label htmlFor="senha">Senha</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="senha" className={labelClass}>
+                Senha
+              </Label>
               <Input
                 id="senha"
                 type="password"
                 placeholder="••••••••"
+                className={inputClass}
                 {...register("senha")}
               />
               {errors.senha && (
-                <p className="text-sm text-red-500">{errors.senha.message}</p>
+                <p className="text-sm text-[#C0392B]">
+                  <AlertCircle size={13} className="inline mr-1" />
+                  {errors.senha.message}
+                </p>
               )}
             </div>
 
-            <div className="space-y-1">
-              <Label htmlFor="confirmarSenha">Confirmar senha</Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="confirmarSenha" className={labelClass}>
+                Confirmar senha
+              </Label>
               <Input
                 id="confirmarSenha"
                 type="password"
                 placeholder="••••••••"
+                className={inputClass}
                 {...register("confirmarSenha")}
               />
               {errors.confirmarSenha && (
-                <p className="text-sm text-red-500">{errors.confirmarSenha.message}</p>
+                <p className="text-sm text-[#C0392B]">
+                  <AlertCircle size={13} className="inline mr-1" />
+                  {errors.confirmarSenha.message}
+                </p>
               )}
             </div>
 
             {erroServidor && (
-              <p className="text-sm text-red-500 text-center">{erroServidor}</p>
+              <p className="text-sm text-[#C0392B]">
+                <AlertCircle size={13} className="inline mr-1" />
+                {erroServidor}
+              </p>
             )}
 
-            <Button type="submit" className="w-full" disabled={carregando}>
+            <button
+              type="submit"
+              disabled={carregando}
+              className="w-full py-2.5 bg-[#C9847A] hover:bg-[#B5706A] text-white rounded-md text-sm font-medium transition-all duration-200 disabled:opacity-50 disabled:pointer-events-none mt-2"
+            >
               {carregando ? "Criando conta..." : "Criar conta"}
-            </Button>
+            </button>
           </form>
-        </CardContent>
-      </Card>
 
-      <p className="mt-6 text-sm text-gray-600">
-        Já tem conta?{" "}
-        <Link href="/login" className="font-medium text-gray-900 hover:underline">
-          Entre
-        </Link>
-      </p>
+          <p className="mt-8 text-sm text-[#1E2A3A]/60 text-center">
+            Já tem conta?{" "}
+            <Link href="/login" className="text-[#C9847A] hover:underline underline-offset-4">
+              Entre
+            </Link>
+          </p>
+        </div>
+      </div>
     </div>
   );
 }

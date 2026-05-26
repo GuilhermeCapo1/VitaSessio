@@ -10,7 +10,6 @@ function obterTokenAcesso(requisicao: NextRequest): string | undefined {
   const cookieSimples = requisicao.cookies.get("sb-access-token")?.value;
   if (cookieSimples) return cookieSimples;
 
-  // Formato do cookie: sb-<project-ref>-auth-token
   const refProjeto = process.env.NEXT_PUBLIC_SUPABASE_URL
     ?.split("//")[1]
     ?.split(".")[0];
@@ -21,7 +20,7 @@ function obterTokenAcesso(requisicao: NextRequest): string | undefined {
   return cookieCompleto;
 }
 
-export function middleware(requisicao: NextRequest) {
+export function proxy(requisicao: NextRequest) {
   const { pathname } = requisicao.nextUrl;
 
   const tokenAcesso = obterTokenAcesso(requisicao);
@@ -44,6 +43,6 @@ export function middleware(requisicao: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

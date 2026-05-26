@@ -1,0 +1,24 @@
+{
+  "swarms": {
+    "swarm-1779807940126-vn2axs": {
+      "swarmId": "swarm-1779807940126-vn2axs",
+      "topology": "hierarchical",
+      "maxAgents": 4,
+      "status": "running",
+      "agents": [],
+      "tasks": [],
+      "config": {
+        "topology": "hierarchical",
+        "maxAgents": 4,
+        "strategy": "specialized",
+        "communicationProtocol": "message-bus",
+        "autoScaling": true,
+        "consensusMechanism": "majority"
+      },
+      "createdAt": "2026-05-26T15:05:40.126Z",
+      "updatedAt": "2026-05-26T15:05:40.126Z",
+      "pid": 5708
+    }
+  },
+  "version": "3.0.0"
+}

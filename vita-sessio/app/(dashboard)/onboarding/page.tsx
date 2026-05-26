@@ -1,0 +1,251 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Image from "next/image";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { AlertCircle } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { supabaseCliente } from "@/lib/supabase";
+
+const diasSemana = [
+  { id: "segunda", label: "Seg" },
+  { id: "terca", label: "Ter" },
+  { id: "quarta", label: "Qua" },
+  { id: "quinta", label: "Qui" },
+  { id: "sexta", label: "Sex" },
+  { id: "sabado", label: "Sáb" },
+  { id: "domingo", label: "Dom" },
+];
+
+const esquemaOnboarding = z.object({
+  valorSessaoPadrao: z
+    .string()
+    .min(1, "Informe o valor da sessão")
+    .refine((v) => !isNaN(parseFloat(v)) && parseFloat(v) >= 0, "Valor inválido"),
+  duracaoPadraoMin: z
+    .string()
+    .min(1, "Informe a duração")
+    .refine(
+      (v) => !isNaN(parseInt(v)) && parseInt(v) >= 10 && parseInt(v) <= 240,
+      "Duração deve ser entre 10 e 240 minutos"
+    ),
+});
+
+type DadosOnboarding = z.infer<typeof esquemaOnboarding>;
+
+export default function PaginaOnboarding() {
+  const roteador = useRouter();
+  const [erroServidor, setErroServidor] = useState<string | null>(null);
+  const [carregando, setCarregando] = useState(false);
+  const [diasSelecionados, setDiasSelecionados] = useState([
+    "segunda",
+    "terca",
+    "quarta",
+    "quinta",
+    "sexta",
+  ]);
+  const [horarioInicio, setHorarioInicio] = useState("08:00");
+  const [horarioFim, setHorarioFim] = useState("18:00");
+
+  function alternarDia(dia: string) {
+    setDiasSelecionados((prev) =>
+      prev.includes(dia) ? prev.filter((d) => d !== dia) : [...prev, dia]
+    );
+  }
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<DadosOnboarding>({
+    resolver: zodResolver(esquemaOnboarding),
+    defaultValues: {
+      valorSessaoPadrao: "150",
+      duracaoPadraoMin: "50",
+    },
+  });
+
+  async function aoSubmeter(dados: DadosOnboarding) {
+    setCarregando(true);
+    setErroServidor(null);
+
+    const { data: { session } } = await supabaseCliente.auth.getSession();
+    const tokenAcesso = session?.access_token;
+
+    const resposta = await fetch("/api/profissionais/eu", {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        ...(tokenAcesso ? { Authorization: `Bearer ${tokenAcesso}` } : {}),
+      },
+      body: JSON.stringify({
+        valorSessaoPadrao: parseFloat(dados.valorSessaoPadrao),
+        duracaoPadraoMin: parseInt(dados.duracaoPadraoMin),
+        onboardingFeito: true,
+        horariosDisponiveis: {
+          dias: diasSelecionados,
+          horarioInicio,
+          horarioFim,
+        },
+      }),
+    });
+
+    if (!resposta.ok) {
+      setErroServidor("Erro ao salvar configurações. Tente novamente.");
+      setCarregando(false);
+      return;
+    }
+
+    roteador.push("/dashboard");
+  }
+
+  const inputClass =
+    "h-10 border border-[#D4C5C0] bg-white rounded-md focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:border-[#C9847A] transition-all duration-200";
+
+  const labelClass =
+    "text-xs font-medium tracking-widest uppercase text-[#1E2A3A]/60";
+
+  return (
+    <div className="grid md:grid-cols-2 min-h-screen">
+      {/* Painel esquerdo */}
+      <div className="hidden md:flex flex-col items-center justify-center bg-[#1E2A3A] gap-6 px-16">
+        <Image src="/Logo.svg" alt="Vita Sessio" width={220} height={80} unoptimized priority style={{ height: "auto" }} />
+        <p className="font-display text-2xl text-[#F7F4F2] text-center leading-loose mt-2">
+          Quase lá.<br />Configure sua clínica.
+        </p>
+        <div className="border-t border-white/10 w-16" />
+      </div>
+
+      {/* Painel direito */}
+      <div className="bg-[#F7F4F2] flex flex-col justify-center min-h-screen md:min-h-0">
+        <div className="w-full max-w-md mx-auto px-8 py-14">
+
+          <div className="md:hidden flex justify-center mb-10">
+            <Image src="/Logo.svg" alt="Vita Sessio" width={160} height={58} unoptimized priority style={{ height: "auto" }} />
+          </div>
+
+          <h1 className="font-display text-2xl text-[#1E2A3A] mb-2">
+            Configure sua conta
+          </h1>
+          <p className="text-sm text-[#1E2A3A]/60 mb-8 leading-relaxed">
+            Defina os padrões das suas sessões. Você pode alterar isso depois.
+          </p>
+
+          <form onSubmit={handleSubmit(aoSubmeter)} className="space-y-5">
+            <div className="space-y-1.5">
+              <Label htmlFor="valorSessaoPadrao" className={labelClass}>
+                Valor por sessão (R$)
+              </Label>
+              <Input
+                id="valorSessaoPadrao"
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="150,00"
+                className={inputClass}
+                {...register("valorSessaoPadrao")}
+              />
+              {errors.valorSessaoPadrao && (
+                <p className="text-sm text-[#C0392B]">
+                  <AlertCircle size={13} className="inline mr-1" />
+                  {errors.valorSessaoPadrao.message}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="duracaoPadraoMin" className={labelClass}>
+                Duração padrão (minutos)
+              </Label>
+              <Input
+                id="duracaoPadraoMin"
+                type="number"
+                min="10"
+                max="240"
+                placeholder="50"
+                className={inputClass}
+                {...register("duracaoPadraoMin")}
+              />
+              {errors.duracaoPadraoMin && (
+                <p className="text-sm text-[#C0392B]">
+                  <AlertCircle size={13} className="inline mr-1" />
+                  {errors.duracaoPadraoMin.message}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-3 pt-1">
+              <p className={labelClass}>Dias de atendimento</p>
+              <div className="flex flex-wrap gap-2">
+                {diasSemana.map(({ id, label }) => {
+                  const selecionado = diasSelecionados.includes(id);
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => alternarDia(id)}
+                      className={[
+                        "px-3 py-1.5 rounded-full text-xs font-medium border transition-all duration-150",
+                        selecionado
+                          ? "bg-[#C9847A] border-[#C9847A] text-white"
+                          : "border-[#D4C5C0] text-[#1E2A3A]/50 hover:border-[#C9847A] hover:text-[#C9847A]",
+                      ].join(" ")}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="horarioInicio" className={labelClass}>
+                  Início
+                </Label>
+                <Input
+                  id="horarioInicio"
+                  type="time"
+                  value={horarioInicio}
+                  onChange={(e) => setHorarioInicio(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="horarioFim" className={labelClass}>
+                  Fim
+                </Label>
+                <Input
+                  id="horarioFim"
+                  type="time"
+                  value={horarioFim}
+                  onChange={(e) => setHorarioFim(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            {erroServidor && (
+              <p className="text-sm text-[#C0392B]">
+                <AlertCircle size={13} className="inline mr-1" />
+                {erroServidor}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={carregando}
+              className="w-full py-2.5 bg-[#C9847A] hover:bg-[#B5706A] text-white rounded-md text-sm font-medium transition-all duration-200 disabled:opacity-50 disabled:pointer-events-none mt-2"
+            >
+              {carregando ? "Salvando..." : "Começar a usar"}
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -6,7 +6,8 @@
       "Bash(npx prisma *)",
       "Bash(npm install *)",
       "Bash(npx shadcn@latest *)",
-      "Bash(npx tsc *)"
+      "Bash(npx tsc *)",
+      "Bash(npx @claude-flow/cli@latest hooks pre-edit --file \"C:/Projetos/VitaSessio/vita-sessio/app/\\(dashboard\\)/\\(app\\)/configuracoes/page.tsx\")"
     ]
   }
 }
