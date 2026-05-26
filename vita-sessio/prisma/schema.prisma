@@ -42,9 +42,10 @@ model Paciente {
   criadoEm       DateTime     @default(now())
   atualizadoEm   DateTime     @updatedAt
 
-  sessoes     Sessao[]
-  prontuarios Prontuario[]
-  cobrancas   Cobranca[]
+  asaasClienteId String?
+  sessoes        Sessao[]
+  prontuarios    Prontuario[]
+  cobrancas      Cobranca[]
 
   @@index([profissionalId])
   @@index([nome])
@@ -60,6 +61,7 @@ model Sessao {
   duracaoMin     Int          @default(50)
   valor          Decimal      @db.Decimal(10, 2)
   status         String       @default("agendada")
+  arquivado      Boolean      @default(false)
   audioUrl       String?
   criadoEm       DateTime     @default(now())
   atualizadoEm   DateTime     @updatedAt

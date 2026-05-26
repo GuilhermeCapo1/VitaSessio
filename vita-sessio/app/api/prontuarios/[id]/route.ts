@@ -1,0 +1,84 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { obterProfissionalId } from "@/lib/auth-api";
+
+const esquemaAtualizacao = z.object({
+  dados: z.string().optional(),
+  avaliacao: z.string().optional(),
+  plano: z.string().optional(),
+  transcricao: z.string().optional(),
+  geradoPorIA: z.boolean().optional(),
+});
+
+type Params = { params: Promise<{ id: string }> };
+
+export async function GET(req: NextRequest, { params }: Params) {
+  try {
+    const profissionalId = await obterProfissionalId(req);
+    if (!profissionalId) {
+      return NextResponse.json({ erro: "Não autenticado" }, { status: 401 });
+    }
+    const { id } = await params;
+    const prontuario = await prisma.prontuario.findFirst({
+      where: { id, profissionalId },
+      include: {
+        sessao: { select: { dataHora: true, duracaoMin: true, status: true } },
+        paciente: { select: { id: true, nome: true } },
+      },
+    });
+    if (!prontuario) {
+      return NextResponse.json({ erro: "Prontuário não encontrado" }, { status: 404 });
+    }
+    return NextResponse.json(prontuario);
+  } catch {
+    return NextResponse.json({ erro: "Erro interno" }, { status: 500 });
+  }
+}
+
+export async function PATCH(req: NextRequest, { params }: Params) {
+  try {
+    const profissionalId = await obterProfissionalId(req);
+    if (!profissionalId) {
+      return NextResponse.json({ erro: "Não autenticado" }, { status: 401 });
+    }
+    const { id } = await params;
+
+    const existente = await prisma.prontuario.findFirst({
+      where: { id, profissionalId },
+      select: { id: true },
+    });
+    if (!existente) {
+      return NextResponse.json({ erro: "Prontuário não encontrado" }, { status: 404 });
+    }
+
+    const corpo = await req.json();
+    const resultado = esquemaAtualizacao.safeParse(corpo);
+    if (!resultado.success) {
+      return NextResponse.json(
+        { erro: "Dados inválidos", detalhes: resultado.error.flatten() },
+        { status: 400 }
+      );
+    }
+
+    const { dados, avaliacao, plano, transcricao, geradoPorIA } = resultado.data;
+
+    const prontuario = await prisma.prontuario.update({
+      where: { id },
+      data: {
+        ...(dados !== undefined && { dados }),
+        ...(avaliacao !== undefined && { avaliacao }),
+        ...(plano !== undefined && { plano }),
+        ...(transcricao !== undefined && { transcricao }),
+        ...(geradoPorIA !== undefined && { geradoPorIA }),
+      },
+    });
+
+    return NextResponse.json(prontuario);
+  } catch {
+    return NextResponse.json(
+      { erro: "Erro interno ao atualizar prontuário" },
+      { status: 500 }
+    );
+  }
+}

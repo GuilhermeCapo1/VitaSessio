@@ -1,0 +1,134 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { obterProfissionalId } from "@/lib/auth-api";
+
+const esquemaCriacao = z.object({
+  sessaoId: z.string().uuid("ID da sessão inválido"),
+  dados: z.string().optional(),
+  avaliacao: z.string().optional(),
+  plano: z.string().optional(),
+});
+
+export async function GET(req: NextRequest) {
+  try {
+    const profissionalId = await obterProfissionalId(req);
+    if (!profissionalId) {
+      return NextResponse.json({ erro: "Não autenticado" }, { status: 401 });
+    }
+
+    const { searchParams } = req.nextUrl;
+    const sessaoId = searchParams.get("sessaoId");
+    const pacienteId = searchParams.get("pacienteId");
+
+    // Filtro base: nunca retornar prontuários de sessões arquivadas
+    const sessaoAtiva = { arquivado: false };
+
+    if (sessaoId) {
+      const prontuario = await prisma.prontuario.findFirst({
+        where: { sessaoId, profissionalId, sessao: sessaoAtiva },
+        include: {
+          sessao: { select: { dataHora: true, duracaoMin: true, status: true } },
+        },
+      });
+      if (!prontuario) {
+        return NextResponse.json({ erro: "Prontuário não encontrado" }, { status: 404 });
+      }
+      return NextResponse.json(prontuario);
+    }
+
+    if (pacienteId) {
+      const prontuarios = await prisma.prontuario.findMany({
+        where: { pacienteId, profissionalId, sessao: sessaoAtiva },
+        include: {
+          sessao: { select: { dataHora: true, duracaoMin: true, status: true } },
+        },
+        orderBy: { sessao: { dataHora: "desc" } },
+      });
+      return NextResponse.json(prontuarios);
+    }
+
+    // Listar todos os prontuários do profissional
+    const busca = searchParams.get("q")?.trim();
+    const limite = searchParams.get("limite");
+
+    const prontuarios = await prisma.prontuario.findMany({
+      where: {
+        profissionalId,
+        sessao: sessaoAtiva,
+        ...(busca
+          ? { paciente: { nome: { contains: busca, mode: "insensitive" } } }
+          : {}),
+      },
+      include: {
+        sessao: { select: { dataHora: true, duracaoMin: true, status: true } },
+        paciente: { select: { id: true, nome: true } },
+      },
+      orderBy: { sessao: { dataHora: "desc" } },
+      ...(limite ? { take: parseInt(limite) } : {}),
+    });
+    return NextResponse.json(prontuarios);
+  } catch {
+    return NextResponse.json(
+      { erro: "Erro interno ao buscar prontuário" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const profissionalId = await obterProfissionalId(req);
+    if (!profissionalId) {
+      return NextResponse.json({ erro: "Não autenticado" }, { status: 401 });
+    }
+
+    const corpo = await req.json();
+    const resultado = esquemaCriacao.safeParse(corpo);
+    if (!resultado.success) {
+      return NextResponse.json(
+        { erro: "Dados inválidos", detalhes: resultado.error.flatten() },
+        { status: 400 }
+      );
+    }
+
+    const { sessaoId, dados, avaliacao, plano } = resultado.data;
+
+    const sessao = await prisma.sessao.findFirst({
+      where: { id: sessaoId, profissionalId, arquivado: false },
+      select: { id: true, pacienteId: true },
+    });
+    if (!sessao) {
+      return NextResponse.json({ erro: "Sessão não encontrada" }, { status: 404 });
+    }
+
+    const jaExiste = await prisma.prontuario.findUnique({
+      where: { sessaoId },
+      select: { id: true },
+    });
+    if (jaExiste) {
+      return NextResponse.json(
+        { erro: "Já existe um prontuário para esta sessão." },
+        { status: 409 }
+      );
+    }
+
+    const prontuario = await prisma.prontuario.create({
+      data: {
+        sessaoId,
+        profissionalId,
+        pacienteId: sessao.pacienteId,
+        dados,
+        avaliacao,
+        plano,
+      },
+    });
+
+    return NextResponse.json(prontuario, { status: 201 });
+  } catch {
+    return NextResponse.json(
+      { erro: "Erro interno ao criar prontuário" },
+      { status: 500 }
+    );
+  }
+}
