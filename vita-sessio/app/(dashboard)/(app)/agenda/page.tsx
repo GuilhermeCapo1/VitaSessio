@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2, BookOpen, AlertTriangle } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2, AlertTriangle } from "lucide-react";
 import { obterHeadersAuth } from "@/lib/auth-client";
 import { ModalAgendamento, SessaoParaEditar } from "./ModalAgendamento";
 import { ModalProntuario } from "./ModalProntuario";
@@ -296,22 +296,24 @@ export default function PaginaAgenda() {
                       >
                         <div className="flex items-start justify-between gap-1">
                           <div className="flex items-center gap-0.5 min-w-0">
-                            <span className="font-medium truncate">{s.paciente.nome.split(" ")[0]}</span>
-                            {fora && (
-                              <AlertTriangle size={8} className="text-amber-200 shrink-0" title="Fora do horário de atendimento" />
-                            )}
-                          </div>
-                          <div className="flex gap-0.5 shrink-0">
-                            {s.status === "realizada" && (
+                            {s.status === "realizada" ? (
                               <Link
                                 href={`/prontuarios/${s.id}`}
                                 onClick={(e) => e.stopPropagation()}
-                                className="opacity-70 hover:opacity-100 transition-opacity"
-                                title="Ver prontuário"
+                                className="font-medium truncate hover:underline"
+                                title="Abrir prontuário"
                               >
-                                <BookOpen size={10} />
+                                {s.paciente.nome.split(" ")[0]}
                               </Link>
+                            ) : (
+                              <span className="font-medium truncate">{s.paciente.nome.split(" ")[0]}</span>
                             )}
+                            {fora && (
+                              <AlertTriangle size={8} className="text-amber-200 shrink-0" />
+                            )}
+                          </div>
+                          <div className="flex gap-0.5 shrink-0">
+                            {/* sem ícone de prontuário — nome do paciente já é o link */}
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();

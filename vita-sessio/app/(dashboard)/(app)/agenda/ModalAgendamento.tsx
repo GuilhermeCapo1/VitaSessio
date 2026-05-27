@@ -52,23 +52,18 @@ const esquema = z.object({
 type DadosForm = z.infer<typeof esquema>;
 
 function gerarHorarios(inicio: string, fim: string): string[] {
+  const [hI, mI] = inicio.split(":").map(Number);
+  const fimMin = fim === "24:00" ? 1440 : parseInt(fim.split(":")[0]) * 60 + parseInt(fim.split(":")[1]);
   const horarios: string[] = [];
-  const [hInicio, mInicio] = inicio.split(":").map(Number);
-  const [hFim] = fim.split(":").map(Number);
-
-  let h = hInicio;
-  let m = mInicio;
-
-  while (h < hFim || (h === hFim && m === 0)) {
-    horarios.push(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
-    m += 30;
-    if (m >= 60) {
-      m = 0;
-      h += 1;
-    }
+  let t = hI * 60 + mI;
+  while (t < fimMin) {
+    horarios.push(`${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`);
+    t += 30;
   }
   return horarios;
 }
+
+const TODOS_HORARIOS = gerarHorarios("00:00", "24:00");
 
 export function ModalAgendamento({
   aberto,
@@ -150,12 +145,10 @@ export function ModalAgendamento({
     carregarDados();
   }, [aberto, dataInicial, sessaoParaEditar, reset]);
 
-  const horarios = profissional?.horariosDisponiveis
-    ? gerarHorarios(
-        profissional.horariosDisponiveis.horarioInicio,
-        profissional.horariosDisponiveis.horarioFim
-      )
-    : gerarHorarios("08:00", "20:00");
+  const hDisp = profissional?.horariosDisponiveis;
+  const horariosTrabalho = hDisp
+    ? new Set(gerarHorarios(hDisp.horarioInicio, hDisp.horarioFim))
+    : null;
 
   const pacientesFiltrados = buscaPaciente
     ? pacientes.filter((p) =>
@@ -293,9 +286,24 @@ export function ModalAgendamento({
                 {...register("hora")}
               >
                 <option value="">—</option>
-                {horarios.map((h) => (
-                  <option key={h} value={h}>{h}</option>
-                ))}
+                {horariosTrabalho ? (
+                  <>
+                    <optgroup label="Horário de atendimento">
+                      {TODOS_HORARIOS.filter((h) => horariosTrabalho.has(h)).map((h) => (
+                        <option key={h} value={h}>{h}</option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="Fora do horário">
+                      {TODOS_HORARIOS.filter((h) => !horariosTrabalho.has(h)).map((h) => (
+                        <option key={h} value={h}>{h}</option>
+                      ))}
+                    </optgroup>
+                  </>
+                ) : (
+                  TODOS_HORARIOS.map((h) => (
+                    <option key={h} value={h}>{h}</option>
+                  ))
+                )}
               </select>
               {errors.hora && (
                 <p className="text-xs text-[#C0392B] flex items-center gap-1">

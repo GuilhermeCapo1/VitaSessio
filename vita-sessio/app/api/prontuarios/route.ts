@@ -48,6 +48,21 @@ export async function GET(req: NextRequest) {
       return NextResponse.json(prontuarios);
     }
 
+    // Sessões realizadas sem prontuário
+    if (searchParams.get("pendentes") === "true") {
+      const sessoes = await prisma.sessao.findMany({
+        where: {
+          profissionalId,
+          arquivado: false,
+          status: "realizada",
+          prontuario: { is: null },
+        },
+        include: { paciente: { select: { id: true, nome: true } } },
+        orderBy: { dataHora: "desc" },
+      });
+      return NextResponse.json(sessoes);
+    }
+
     // Listar todos os prontuários do profissional
     const busca = searchParams.get("q")?.trim();
     const limite = searchParams.get("limite");
