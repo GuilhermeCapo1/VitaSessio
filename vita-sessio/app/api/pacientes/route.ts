@@ -7,7 +7,17 @@ const esquemaNovoPaciente = z.object({
   nome: z.string().min(2, "Nome deve ter pelo menos 2 caracteres"),
   telefone: z.string().optional(),
   email: z.string().email("Email inválido").optional().or(z.literal("")),
-  dataNascimento: z.string().optional(),
+  dataNascimento: z
+    .string()
+    .optional()
+    .refine(
+      (val) => {
+        if (!val) return true;
+        const data = new Date(val);
+        return !isNaN(data.getTime()) && data < new Date();
+      },
+      { message: "Data de nascimento inválida" }
+    ),
   observacoes: z.string().optional(),
 });
 
@@ -39,7 +49,8 @@ export async function GET(req: NextRequest) {
     });
 
     return NextResponse.json(pacientes);
-  } catch {
+  } catch (error) {
+    console.error("[PACIENTES_GET] Erro:", error);
     return NextResponse.json(
       { erro: "Erro interno ao listar pacientes" },
       { status: 500 }
@@ -77,7 +88,8 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json(paciente, { status: 201 });
-  } catch {
+  } catch (error) {
+    console.error("[PACIENTES_POST] Erro:", error);
     return NextResponse.json(
       { erro: "Erro interno ao cadastrar paciente" },
       { status: 500 }

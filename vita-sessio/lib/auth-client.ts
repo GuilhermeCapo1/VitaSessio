@@ -1,4 +1,4 @@
-import { supabaseCliente } from "./supabase";
+import { supabaseCliente } from "./supabase-cliente";
 
 export async function obterHeadersAuth(): Promise<Record<string, string>> {
   const {

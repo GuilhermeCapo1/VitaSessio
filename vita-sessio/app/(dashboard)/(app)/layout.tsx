@@ -14,7 +14,7 @@ import {
   Menu,
   LogOut,
 } from "lucide-react";
-import { supabaseCliente } from "@/lib/supabase";
+import { supabaseCliente } from "@/lib/supabase-cliente";
 import { obterHeadersAuth } from "@/lib/auth-client";
 
 const linksSidebar = [

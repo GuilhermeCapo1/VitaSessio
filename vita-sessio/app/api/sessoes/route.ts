@@ -90,7 +90,8 @@ export async function GET(req: NextRequest) {
     }
 
     return NextResponse.json(sessoes);
-  } catch {
+  } catch (error) {
+    console.error("[SESSOES_GET] Erro:", error);
     return NextResponse.json(
       { erro: "Erro interno ao listar sessões" },
       { status: 500 }
@@ -182,7 +183,8 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json(sessao, { status: 201 });
-  } catch {
+  } catch (error) {
+    console.error("[SESSOES_POST] Erro:", error);
     return NextResponse.json(
       { erro: "Erro interno ao criar sessão" },
       { status: 500 }

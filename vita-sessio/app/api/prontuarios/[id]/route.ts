@@ -31,7 +31,8 @@ export async function GET(req: NextRequest, { params }: Params) {
       return NextResponse.json({ erro: "Prontuário não encontrado" }, { status: 404 });
     }
     return NextResponse.json(prontuario);
-  } catch {
+  } catch (error) {
+    console.error("[PRONTUARIOS_ID_GET] Erro:", error);
     return NextResponse.json({ erro: "Erro interno" }, { status: 500 });
   }
 }
@@ -75,7 +76,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     });
 
     return NextResponse.json(prontuario);
-  } catch {
+  } catch (error) {
+    console.error("[PRONTUARIOS_ID_PATCH] Erro:", error);
     return NextResponse.json(
       { erro: "Erro interno ao atualizar prontuário" },
       { status: 500 }

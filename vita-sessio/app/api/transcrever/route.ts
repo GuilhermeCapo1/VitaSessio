@@ -15,7 +15,27 @@ export async function POST(req: NextRequest) {
     const arquivo = form.get("audio") as File | null;
     const sessaoId = form.get("sessaoId") as string | null;
 
-    if (!arquivo || !sessaoId) {
+    if (!arquivo || arquivo.size === 0) {
+      return NextResponse.json({ erro: "Arquivo de áudio inválido" }, { status: 400 });
+    }
+
+    const TAMANHO_MAXIMO = 25 * 1024 * 1024; // 25MB (limite do Whisper)
+    if (arquivo.size > TAMANHO_MAXIMO) {
+      return NextResponse.json(
+        { erro: "Arquivo muito grande. O limite é 25MB." },
+        { status: 413 }
+      );
+    }
+
+    const tiposPermitidos = ["audio/webm", "audio/mp4", "audio/mpeg", "audio/wav", "audio/ogg"];
+    if (!tiposPermitidos.includes(arquivo.type)) {
+      return NextResponse.json(
+        { erro: "Formato de áudio não suportado." },
+        { status: 415 }
+      );
+    }
+
+    if (!sessaoId) {
       return NextResponse.json(
         { erro: "Arquivo de áudio e sessaoId são obrigatórios" },
         { status: 400 }

@@ -34,10 +34,15 @@ export async function GET(req: NextRequest) {
       filtroData = { sessao: { dataHora: { gte: inicio, lt: fim } } };
     }
 
+    const statusValidos = ["pendente", "pago", "cancelado"] as const;
+    const statusFiltro = statusValidos.includes(statusParam as typeof statusValidos[number])
+      ? statusParam
+      : null;
+
     const cobrancas = await prisma.cobranca.findMany({
       where: {
         profissionalId,
-        ...(statusParam ? { status: statusParam } : {}),
+        ...(statusFiltro ? { status: statusFiltro } : {}),
         ...filtroData,
       },
       select: {
@@ -64,7 +69,8 @@ export async function GET(req: NextRequest) {
     });
 
     return NextResponse.json(cobrancas);
-  } catch {
+  } catch (error) {
+    console.error("[COBRANCAS_GET] Erro:", error);
     return NextResponse.json(
       { erro: "Erro interno ao listar cobranças" },
       { status: 500 }

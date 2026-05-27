@@ -31,7 +31,8 @@ export async function GET(req: NextRequest, { params }: Params) {
     }
 
     return NextResponse.json(paciente);
-  } catch {
+  } catch (error) {
+    console.error("[PACIENTES_ID_GET] Erro:", error);
     return NextResponse.json(
       { erro: "Erro interno ao buscar paciente" },
       { status: 500 }
@@ -81,7 +82,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     });
 
     return NextResponse.json(paciente);
-  } catch {
+  } catch (error) {
+    console.error("[PACIENTES_ID_PATCH] Erro:", error);
     return NextResponse.json(
       { erro: "Erro interno ao atualizar paciente" },
       { status: 500 }
@@ -112,7 +114,8 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     });
 
     return new NextResponse(null, { status: 204 });
-  } catch {
+  } catch (error) {
+    console.error("[PACIENTES_ID_DELETE] Erro:", error);
     return NextResponse.json(
       { erro: "Erro interno ao arquivar paciente" },
       { status: 500 }

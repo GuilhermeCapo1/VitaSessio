@@ -9,7 +9,7 @@ import { z } from "zod";
 import { AlertCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { supabaseCliente } from "@/lib/supabase";
+import { supabaseCliente } from "@/lib/supabase-cliente";
 
 const esquemaEsqueciSenha = z.object({
   email: z.string().email("Email inválido"),

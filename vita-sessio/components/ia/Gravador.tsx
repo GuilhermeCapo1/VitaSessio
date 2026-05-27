@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Loader2, Mic, Pause, Play, Square, Upload } from "lucide-react";
-import { supabaseCliente } from "@/lib/supabase";
+import { supabaseCliente } from "@/lib/supabase-cliente";
 
 type Estado = "idle" | "gravando" | "pausado" | "concluido" | "enviando";
 

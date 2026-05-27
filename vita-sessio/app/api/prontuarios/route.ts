@@ -83,7 +83,8 @@ export async function GET(req: NextRequest) {
       ...(limite ? { take: parseInt(limite) } : {}),
     });
     return NextResponse.json(prontuarios);
-  } catch {
+  } catch (error) {
+    console.error("[PRONTUARIOS_GET] Erro:", error);
     return NextResponse.json(
       { erro: "Erro interno ao buscar prontuário" },
       { status: 500 }
@@ -140,7 +141,8 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json(prontuario, { status: 201 });
-  } catch {
+  } catch (error) {
+    console.error("[PRONTUARIOS_POST] Erro:", error);
     return NextResponse.json(
       { erro: "Erro interno ao criar prontuário" },
       { status: 500 }
