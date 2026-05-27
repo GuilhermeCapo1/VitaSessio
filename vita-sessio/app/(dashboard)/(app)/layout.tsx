@@ -114,6 +114,15 @@ export default function LayoutApp({ children }: { children: React.ReactNode }) {
             <LogOut size={15} />
             Sair
           </button>
+          <div className="text-xs text-[#F7F4F2]/25 mt-3">
+            <Link href="/termos-de-uso" className="hover:text-[#F7F4F2]/50 transition-colors">
+              Termos
+            </Link>
+            {" · "}
+            <Link href="/politica-de-privacidade" className="hover:text-[#F7F4F2]/50 transition-colors">
+              Privacidade
+            </Link>
+          </div>
         </div>
       </aside>
 

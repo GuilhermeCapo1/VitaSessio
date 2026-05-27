@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { supabaseAdmin } from "@/lib/supabase-admin";
+import { registrarAudit } from "@/lib/audit";
+
+const VERSAO_TERMOS = "1.0";
 
 export async function POST(requisicao: NextRequest) {
   try {
@@ -26,8 +29,26 @@ export async function POST(requisicao: NextRequest) {
       );
     }
 
+    const agora = new Date();
     const profissional = await prisma.profissional.create({
-      data: { nome, crp, email },
+      data: {
+        nome,
+        crp,
+        email,
+        consentimentoAceitoEm: agora,
+        consentimentoVersao: VERSAO_TERMOS,
+      },
+    });
+
+    await registrarAudit({
+      profissionalId: profissional.id,
+      resourceType: "conta",
+      resourceId: profissional.id,
+      action: "consentimento_aceito",
+      newValues: {
+        versao: VERSAO_TERMOS,
+        aceitoEm: agora.toISOString(),
+      },
     });
 
     return NextResponse.json(profissional, { status: 201 });

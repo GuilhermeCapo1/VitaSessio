@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { obterProfissionalId } from "@/lib/auth-api";
+import { registrarAudit, extrairIpUserAgent } from "@/lib/audit";
 
 const esquemaCriacao = z.object({
   sessaoId: z.string().uuid("ID da sessão inválido"),
@@ -34,6 +35,15 @@ export async function GET(req: NextRequest) {
       if (!prontuario) {
         return NextResponse.json({ erro: "Prontuário não encontrado" }, { status: 404 });
       }
+      const { ipAddress, userAgent } = extrairIpUserAgent(req);
+      await registrarAudit({
+        profissionalId,
+        resourceType: "prontuario",
+        resourceId: prontuario.id,
+        action: "visualizar",
+        ipAddress,
+        userAgent,
+      });
       return NextResponse.json(prontuario);
     }
 
@@ -138,6 +148,17 @@ export async function POST(req: NextRequest) {
         avaliacao,
         plano,
       },
+    });
+
+    const { ipAddress, userAgent } = extrairIpUserAgent(req);
+    await registrarAudit({
+      profissionalId,
+      resourceType: "prontuario",
+      resourceId: prontuario.id,
+      action: "criar",
+      newValues: { sessaoId, pacienteId: sessao.pacienteId, criadoEm: prontuario.criadoEm },
+      ipAddress,
+      userAgent,
     });
 
     return NextResponse.json(prontuario, { status: 201 });

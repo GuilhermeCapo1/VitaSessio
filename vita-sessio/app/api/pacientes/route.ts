@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { obterProfissionalId } from "@/lib/auth-api";
+import { registrarAudit, extrairIpUserAgent } from "@/lib/audit";
 
 const esquemaNovoPaciente = z.object({
   nome: z.string().min(2, "Nome deve ter pelo menos 2 caracteres"),
@@ -85,6 +86,17 @@ export async function POST(req: NextRequest) {
         dataNascimento: dataNascimento ? new Date(dataNascimento) : null,
         observacoes: observacoes || null,
       },
+    });
+
+    const { ipAddress, userAgent } = extrairIpUserAgent(req);
+    await registrarAudit({
+      profissionalId,
+      resourceType: "paciente",
+      resourceId: paciente.id,
+      action: "criar",
+      newValues: { nome: paciente.nome, email: paciente.email, criadoEm: paciente.criadoEm },
+      ipAddress,
+      userAgent,
     });
 
     return NextResponse.json(paciente, { status: 201 });

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { AlertCircle, Check } from "lucide-react";
+import { AlertCircle, Check, Download, History, Trash2, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { obterHeadersAuth } from "@/lib/auth-client";
@@ -39,6 +39,15 @@ function aplicarMascaraCRP(valor: string): string {
   return `${apenasNumeros.slice(0, 2)}/${apenasNumeros.slice(2, 8)}`;
 }
 
+type AuditLog = {
+  id: string;
+  resourceType: string;
+  resourceId: string;
+  action: string;
+  ipAddress: string | null;
+  criadoEm: string;
+};
+
 export default function PaginaConfiguracoes() {
   const [erroServidor, setErroServidor] = useState<string | null>(null);
   const [sucesso, setSucesso] = useState(false);
@@ -46,6 +55,13 @@ export default function PaginaConfiguracoes() {
   const [horarioInicio, setHorarioInicio] = useState("08:00");
   const [horarioFim, setHorarioFim] = useState("18:00");
   const [diasAtendimento, setDiasAtendimento] = useState<string[]>(["Seg", "Ter", "Qua", "Qui", "Sex"]);
+
+  const [modalExclusao, setModalExclusao] = useState(false);
+  const [excluindoConta, setExcluindoConta] = useState(false);
+  const [contaAgendadaExclusao, setContaAgendadaExclusao] = useState<string | null>(null);
+  const [modalAudit, setModalAudit] = useState(false);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [carregandoAudit, setCarregandoAudit] = useState(false);
 
   const {
     register,
@@ -79,6 +95,43 @@ export default function PaginaConfiguracoes() {
     }
     carregarDados();
   }, [reset]);
+
+  async function exportarDados() {
+    const headers = await obterHeadersAuth();
+    const resp = await fetch("/api/minha-conta/exportar", { headers });
+    if (!resp.ok) return;
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `vitasessio-dados-${new Date().toISOString().split("T")[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function abrirHistoricoAcessos() {
+    setModalAudit(true);
+    setCarregandoAudit(true);
+    const headers = await obterHeadersAuth();
+    const resp = await fetch("/api/minha-conta/audit?limite=50", { headers });
+    if (resp.ok) {
+      const dados = await resp.json();
+      setAuditLogs(dados);
+    }
+    setCarregandoAudit(false);
+  }
+
+  async function solicitarExclusao() {
+    setExcluindoConta(true);
+    const headers = await obterHeadersAuth();
+    const resp = await fetch("/api/minha-conta/excluir", { method: "DELETE", headers });
+    if (resp.ok) {
+      const dados = await resp.json();
+      setContaAgendadaExclusao(dados.agendadoParaExclusaoEm);
+    }
+    setExcluindoConta(false);
+    setModalExclusao(false);
+  }
 
   function toggleDia(dia: string) {
     setDiasAtendimento((prev) =>
@@ -342,6 +395,132 @@ export default function PaginaConfiguracoes() {
           {carregando ? "Salvando..." : "Salvar alterações"}
         </button>
       </form>
+
+      <section className="mt-12 max-w-2xl">
+        <h2 className="text-sm font-semibold text-[#1E2A3A] mb-4 pb-2 border-b border-[#D4C5C0]">
+          Privacidade e dados (LGPD)
+        </h2>
+        <p className="text-xs text-[#1E2A3A]/45 mb-5">
+          Em conformidade com a Lei nº 13.709/2018, você tem o direito de acessar, exportar e solicitar a exclusão dos seus dados.
+        </p>
+
+        {contaAgendadaExclusao && (
+          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-md text-sm text-red-700">
+            Exclusão agendada para {new Date(contaAgendadaExclusao).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}. Entre em contato com o suporte para cancelar.
+          </div>
+        )}
+
+        <div className="flex flex-col sm:flex-row gap-3">
+          <button
+            type="button"
+            onClick={exportarDados}
+            className="flex items-center gap-2 px-4 py-2.5 border border-[#D4C5C0] rounded-md text-sm text-[#1E2A3A] hover:border-[#C9847A] transition-colors"
+          >
+            <Download size={15} />
+            Exportar meus dados
+          </button>
+
+          <button
+            type="button"
+            onClick={abrirHistoricoAcessos}
+            className="flex items-center gap-2 px-4 py-2.5 border border-[#D4C5C0] rounded-md text-sm text-[#1E2A3A] hover:border-[#C9847A] transition-colors"
+          >
+            <History size={15} />
+            Ver histórico de acessos
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setModalExclusao(true)}
+            disabled={!!contaAgendadaExclusao}
+            className="flex items-center gap-2 px-4 py-2.5 border border-red-200 rounded-md text-sm text-red-600 hover:bg-red-50 transition-colors disabled:opacity-40 disabled:pointer-events-none"
+          >
+            <Trash2 size={15} />
+            Solicitar exclusão de conta
+          </button>
+        </div>
+      </section>
+
+      {/* Modal confirmação exclusão */}
+      {modalExclusao && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
+            <div className="flex items-start justify-between mb-4">
+              <h3 className="text-base font-semibold text-[#1E2A3A]">Solicitar exclusão de conta</h3>
+              <button onClick={() => setModalExclusao(false)} className="text-[#1E2A3A]/40 hover:text-[#1E2A3A]">
+                <X size={18} />
+              </button>
+            </div>
+            <p className="text-sm text-[#1E2A3A]/70 mb-2">
+              Ao confirmar, sua conta e todos os dados associados serão <strong>permanentemente excluídos em 30 dias</strong>.
+            </p>
+            <p className="text-sm text-[#1E2A3A]/70 mb-6">
+              Durante esse prazo você pode cancelar entrando em contato com o suporte. Após o prazo, os dados não poderão ser recuperados.
+            </p>
+            <div className="flex gap-3 justify-end">
+              <button
+                type="button"
+                onClick={() => setModalExclusao(false)}
+                className="px-4 py-2 text-sm border border-[#D4C5C0] rounded-md text-[#1E2A3A] hover:border-[#C9847A] transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={solicitarExclusao}
+                disabled={excluindoConta}
+                className="px-4 py-2 text-sm bg-red-600 hover:bg-red-700 text-white rounded-md disabled:opacity-50 transition-colors"
+              >
+                {excluindoConta ? "Solicitando..." : "Confirmar exclusão"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal histórico de acessos */}
+      {modalAudit && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full p-6 max-h-[80vh] flex flex-col">
+            <div className="flex items-start justify-between mb-4">
+              <h3 className="text-base font-semibold text-[#1E2A3A]">Histórico de acessos</h3>
+              <button onClick={() => setModalAudit(false)} className="text-[#1E2A3A]/40 hover:text-[#1E2A3A]">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="overflow-y-auto flex-1">
+              {carregandoAudit ? (
+                <p className="text-sm text-[#1E2A3A]/50 py-8 text-center">Carregando...</p>
+              ) : auditLogs.length === 0 ? (
+                <p className="text-sm text-[#1E2A3A]/50 py-8 text-center">Nenhum registro encontrado.</p>
+              ) : (
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b border-[#D4C5C0]">
+                      <th className="text-left py-2 pr-4 text-[#1E2A3A]/50 font-medium">Data/hora</th>
+                      <th className="text-left py-2 pr-4 text-[#1E2A3A]/50 font-medium">Ação</th>
+                      <th className="text-left py-2 pr-4 text-[#1E2A3A]/50 font-medium">Recurso</th>
+                      <th className="text-left py-2 text-[#1E2A3A]/50 font-medium">IP</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {auditLogs.map((log) => (
+                      <tr key={log.id} className="border-b border-[#D4C5C0]/50">
+                        <td className="py-2 pr-4 text-[#1E2A3A]/70">
+                          {new Date(log.criadoEm).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}
+                        </td>
+                        <td className="py-2 pr-4 text-[#1E2A3A]">{log.action}</td>
+                        <td className="py-2 pr-4 text-[#1E2A3A]/70">{log.resourceType}</td>
+                        <td className="py-2 text-[#1E2A3A]/50">{log.ipAddress ?? "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

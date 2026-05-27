@@ -1,5 +1,57 @@
 import { Resend } from "resend";
 
+export async function enviarEmailExclusaoConta({
+  emailProfissional,
+  nomeProfissional,
+  dataExclusao,
+}: {
+  emailProfissional: string;
+  nomeProfissional: string;
+  dataExclusao: Date;
+}): Promise<void> {
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const dataFormatada = dataExclusao.toLocaleDateString("pt-BR", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "America/Sao_Paulo",
+  });
+
+  const html = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="UTF-8"><title>Solicitação de exclusão de conta</title></head>
+<body style="font-family:'Helvetica Neue',Arial,sans-serif;background:#f7f4f2;margin:0;padding:32px 16px;">
+  <div style="max-width:480px;margin:0 auto;background:#fff;border-radius:8px;overflow:hidden;border:1px solid #d4c5c0;">
+    <div style="background:#1e2a3a;padding:24px 32px;">
+      <p style="color:#f7f4f2;font-size:18px;margin:0;font-weight:600;letter-spacing:0.5px;">Vita Sessio</p>
+    </div>
+    <div style="padding:32px;">
+      <h1 style="color:#1e2a3a;font-size:20px;margin:0 0 6px 0;font-weight:600;">Solicitação de exclusão recebida</h1>
+      <p style="color:#7a6e6a;font-size:14px;margin:0 0 24px 0;">Olá, ${nomeProfissional}.</p>
+      <div style="background:#fff5f5;border-radius:6px;padding:20px;margin-bottom:24px;border-left:3px solid #c0392b;">
+        <p style="margin:0;color:#1e2a3a;font-size:13px;line-height:1.6;">
+          Recebemos sua solicitação de exclusão de conta. Seus dados serão <strong>permanentemente removidos em ${dataFormatada}</strong>, conforme a LGPD (Lei nº 13.709/2018).
+        </p>
+      </div>
+      <p style="color:#7a6e6a;font-size:13px;line-height:1.6;margin:0;">
+        Se você não solicitou essa exclusão ou mudou de ideia, entre em contato com nosso suporte antes dessa data para cancelar o processo.
+      </p>
+    </div>
+    <div style="border-top:1px solid #d4c5c0;padding:14px 32px;text-align:center;">
+      <p style="color:#b0a8a4;font-size:11px;margin:0;">Vita Sessio — Plataforma de gestão clínica</p>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  await resend.emails.send({
+    from: process.env.RESEND_EMAIL_REMETENTE ?? "noreply@vitasessio.com.br",
+    to: emailProfissional,
+    subject: "Solicitação de exclusão de conta recebida — Vita Sessio",
+    html,
+  });
+}
+
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 export async function enviarEmailConfirmacaoSessao({

@@ -21,6 +21,9 @@ const esquemaCadastro = z
     email: z.string().email("Email inválido"),
     senha: z.string().min(8, "A senha deve ter pelo menos 8 caracteres"),
     confirmarSenha: z.string(),
+    consentimento: z.literal(true, {
+      error: () => ({ message: "Você precisa aceitar os termos para continuar." }),
+    }),
   })
   .refine((dados) => dados.senha === dados.confirmarSenha, {
     message: "As senhas não coincidem",
@@ -220,6 +223,32 @@ export default function PaginaCadastro() {
                 </p>
               )}
             </div>
+
+            <div className="flex items-start gap-3">
+              <input
+                type="checkbox"
+                id="consentimento"
+                className="mt-0.5 h-4 w-4 rounded border-[#D4C5C0] accent-[#C9847A] cursor-pointer"
+                {...register("consentimento")}
+              />
+              <label htmlFor="consentimento" className="text-xs text-[#1E2A3A]/60 leading-relaxed">
+                Li e concordo com os{" "}
+                <a href="/termos-de-uso" target="_blank" className="underline hover:text-[#C9847A]">
+                  Termos de Uso
+                </a>{" "}
+                e a{" "}
+                <a href="/politica-de-privacidade" target="_blank" className="underline hover:text-[#C9847A]">
+                  Política de Privacidade
+                </a>
+                , incluindo o tratamento de dados pessoais conforme a LGPD.
+              </label>
+            </div>
+            {errors.consentimento && (
+              <p className="text-sm text-[#C0392B]">
+                <AlertCircle size={13} className="inline mr-1" />
+                {errors.consentimento.message}
+              </p>
+            )}
 
             {erroServidor && (
               <p className="text-sm text-[#C0392B]">

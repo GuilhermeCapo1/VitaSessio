@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { obterProfissionalId } from "@/lib/auth-api";
+import { registrarAudit, extrairIpUserAgent } from "@/lib/audit";
 
 const esquemaEdicao = z.object({
   nome: z.string().min(2).optional(),
@@ -81,6 +82,17 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       },
     });
 
+    const { ipAddress, userAgent } = extrairIpUserAgent(req);
+    await registrarAudit({
+      profissionalId,
+      resourceType: "paciente",
+      resourceId: id,
+      action: "editar",
+      newValues: { nome: paciente.nome, email: paciente.email, atualizadoEm: paciente.atualizadoEm },
+      ipAddress,
+      userAgent,
+    });
+
     return NextResponse.json(paciente);
   } catch (error) {
     console.error("[PACIENTES_ID_PATCH] Erro:", error);
@@ -111,6 +123,16 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     await prisma.paciente.update({
       where: { id },
       data: { arquivado: true },
+    });
+
+    const { ipAddress, userAgent } = extrairIpUserAgent(req);
+    await registrarAudit({
+      profissionalId,
+      resourceType: "paciente",
+      resourceId: id,
+      action: "arquivar",
+      ipAddress,
+      userAgent,
     });
 
     return new NextResponse(null, { status: 204 });

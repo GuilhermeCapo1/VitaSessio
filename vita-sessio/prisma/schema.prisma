@@ -8,23 +8,27 @@ datasource db {
 }
 
 model Profissional {
-  id                  String    @id @default(uuid())
-  email               String    @unique
-  nome                String
-  crp                 String
-  telefone            String?
-  avatarUrl           String?
-  valorSessaoPadrao   Decimal   @default(0) @db.Decimal(10, 2)
-  duracaoPadraoMin    Int       @default(50)
-  horariosDisponiveis Json?
-  onboardingFeito     Boolean   @default(false)
-  criadoEm            DateTime  @default(now())
-  atualizadoEm        DateTime  @updatedAt
+  id                       String    @id @default(uuid())
+  email                    String    @unique
+  nome                     String
+  crp                      String
+  telefone                 String?
+  avatarUrl                String?
+  valorSessaoPadrao        Decimal   @default(0) @db.Decimal(10, 2)
+  duracaoPadraoMin         Int       @default(50)
+  horariosDisponiveis      Json?
+  onboardingFeito          Boolean   @default(false)
+  agendadoParaExclusaoEm   DateTime?
+  consentimentoAceitoEm    DateTime?
+  consentimentoVersao      String?
+  criadoEm                 DateTime  @default(now())
+  atualizadoEm             DateTime  @updatedAt
 
   pacientes   Paciente[]
   sessoes     Sessao[]
   prontuarios Prontuario[]
   cobrancas   Cobranca[]
+  auditLogs   AuditLog[]
 
   @@index([email])
 }
@@ -115,4 +119,21 @@ model Cobranca {
 
   @@index([profissionalId])
   @@index([status])
+}
+
+model AuditLog {
+  id             String       @id @default(uuid())
+  profissionalId String
+  profissional   Profissional @relation(fields: [profissionalId], references: [id])
+  resourceType   String
+  resourceId     String
+  action         String
+  oldValues      Json?
+  newValues      Json?
+  ipAddress      String?
+  userAgent      String?
+  criadoEm       DateTime     @default(now())
+
+  @@index([profissionalId])
+  @@index([criadoEm])
 }

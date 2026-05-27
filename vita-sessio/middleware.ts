@@ -1,15 +1,30 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
-const rotasPublicas = ['/login', '/cadastro', '/esqueci-senha']
+const rotasLivres = [
+  '/politica-de-privacidade',
+  '/termos-de-uso',
+]
+
+const rotasPublicas = [
+  '/login',
+  '/cadastro',
+  '/esqueci-senha',
+]
+
 const rotasWebhook = ['/api/webhook/asaas']
 
 export async function middleware(req: NextRequest) {
   const res = NextResponse.next()
   const { pathname } = req.nextUrl
 
-  // Webhooks e rotas públicas passam sem verificação
+  // Webhooks passam sem verificação
   if (rotasWebhook.some((r) => pathname.startsWith(r))) {
+    return res
+  }
+
+  // Rotas livres passam sempre — sem redirecionamento independente de autenticação
+  if (rotasLivres.some((r) => pathname.startsWith(r))) {
     return res
   }
 
