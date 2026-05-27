@@ -11,6 +11,7 @@ import { AlertCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabaseCliente } from "@/lib/supabase";
+import { obterHeadersAuth } from "@/lib/auth-client";
 
 const esquemaLogin = z.object({
   email: z.string().email("Email inválido"),
@@ -54,9 +55,8 @@ export default function PaginaLogin() {
       return;
     }
 
-    const tokenAcesso = loginData.session?.access_token;
     const resposta = await fetch("/api/profissionais/eu", {
-      headers: tokenAcesso ? { Authorization: `Bearer ${tokenAcesso}` } : {},
+      headers: await obterHeadersAuth(),
     });
     if (resposta.ok) {
       const profissional = await resposta.json();

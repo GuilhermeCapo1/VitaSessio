@@ -15,6 +15,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { supabaseCliente } from "@/lib/supabase";
+import { obterHeadersAuth } from "@/lib/auth-client";
 
 const linksSidebar = [
   { href: "/dashboard", label: "Dashboard", Icone: LayoutDashboard },
@@ -33,12 +34,9 @@ export default function LayoutApp({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     async function carregarNome() {
-      const {
-        data: { session },
-      } = await supabaseCliente.auth.getSession();
-      const token = session?.access_token;
+      const headers = await obterHeadersAuth();
       const resp = await fetch("/api/profissionais/eu", {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers,
       });
       if (resp.ok) {
         const prof = await resp.json();

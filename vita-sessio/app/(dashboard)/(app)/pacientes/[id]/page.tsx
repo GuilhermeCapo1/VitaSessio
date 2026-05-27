@@ -12,7 +12,7 @@ import {
   FileText,
   Archive,
 } from "lucide-react";
-import { supabaseCliente } from "@/lib/supabase";
+import { obterHeadersAuth } from "@/lib/auth-client";
 
 type Paciente = {
   id: string;
@@ -67,11 +67,7 @@ export default function PaginaDetalhesPaciente() {
 
   useEffect(() => {
     async function carregar() {
-      const {
-        data: { session },
-      } = await supabaseCliente.auth.getSession();
-      const token = session?.access_token;
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const headers = await obterHeadersAuth();
 
       const [respPaciente, respSessoes, respProntuarios] = await Promise.all([
         fetch(`/api/pacientes/${id}`, { headers }),
@@ -94,13 +90,10 @@ export default function PaginaDetalhesPaciente() {
   async function aoArquivar() {
     if (!confirm("Arquivar este paciente? Ele não aparecerá mais na lista.")) return;
     setArquivando(true);
-    const {
-      data: { session },
-    } = await supabaseCliente.auth.getSession();
-    const token = session?.access_token;
+    const headers = await obterHeadersAuth();
     await fetch(`/api/pacientes/${id}`, {
       method: "DELETE",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      headers,
     });
     roteador.push("/pacientes");
   }

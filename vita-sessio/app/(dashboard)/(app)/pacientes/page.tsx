@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Search, UserPlus, ChevronRight, User } from "lucide-react";
-import { supabaseCliente } from "@/lib/supabase";
+import { obterHeadersAuth } from "@/lib/auth-client";
 
 type Paciente = {
   id: string;
@@ -21,15 +21,12 @@ export default function PaginaPacientes() {
   const [carregando, setCarregando] = useState(true);
 
   const buscarPacientes = useCallback(async (termo: string) => {
-    const {
-      data: { session },
-    } = await supabaseCliente.auth.getSession();
-    const token = session?.access_token;
+    const headers = await obterHeadersAuth();
     const url = termo
       ? `/api/pacientes?q=${encodeURIComponent(termo)}`
       : "/api/pacientes";
     const resp = await fetch(url, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      headers,
     });
     if (resp.ok) setPacientes(await resp.json());
     setCarregando(false);

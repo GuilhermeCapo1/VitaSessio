@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2, BookOpen } from "lucide-react";
-import { supabaseCliente } from "@/lib/supabase";
+import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2, BookOpen, AlertTriangle } from "lucide-react";
+import { obterHeadersAuth } from "@/lib/auth-client";
 import { ModalAgendamento, SessaoParaEditar } from "./ModalAgendamento";
 import { ModalProntuario } from "./ModalProntuario";
 
@@ -18,9 +18,15 @@ type Sessao = {
   paciente: Paciente;
 };
 
-const HORA_INICIO = 8;
-const HORA_FIM = 20;
+const HORA_INICIO = 0;
+const HORA_FIM = 24;
 const HORAS = Array.from({ length: HORA_FIM - HORA_INICIO }, (_, i) => HORA_INICIO + i);
+
+type HorariosDisponiveis = {
+  horarioInicio: string;
+  horarioFim: string;
+  dias: string[];
+};
 const DIAS_SEMANA = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 
 const COR_STATUS: Record<string, string> = {
@@ -58,6 +64,8 @@ export default function PaginaAgenda() {
   const [sessaoParaEditar, setSessaoParaEditar] = useState<SessaoParaEditar | null>(null);
   const [confirmandoExclusao, setConfirmandoExclusao] = useState<string | null>(null);
   const [erroExclusao, setErroExclusao] = useState<Record<string, string>>({});
+  const [horariosDisponiveis, setHorariosDisponiveis] = useState<HorariosDisponiveis | null>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
   const [prontuarioAberto, setProntuarioAberto] = useState<{
     sessaoId: string;
     pacienteNome: string;
@@ -66,15 +74,15 @@ export default function PaginaAgenda() {
 
   const carregarSessoes = useCallback(async (inicio: Date) => {
     setCarregando(true);
-    const {
-      data: { session },
-    } = await supabaseCliente.auth.getSession();
-    const token = session?.access_token;
-    const resp = await fetch(`/api/sessoes?inicio=${formatarData(inicio)}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (resp.ok) {
-      setSessoes(await resp.json());
+    const headers = await obterHeadersAuth();
+    const [respSessoes, respProf] = await Promise.all([
+      fetch(`/api/sessoes?inicio=${formatarData(inicio)}`, { headers }),
+      fetch("/api/profissionais/eu", { headers }),
+    ]);
+    if (respSessoes.ok) setSessoes(await respSessoes.json());
+    if (respProf.ok) {
+      const prof = await respProf.json();
+      if (prof.horariosDisponiveis) setHorariosDisponiveis(prof.horariosDisponiveis);
     }
     setCarregando(false);
   }, []);
@@ -84,15 +92,12 @@ export default function PaginaAgenda() {
   }, [inicioSemana, carregarSessoes]);
 
   async function alterarStatus(id: string, status: string) {
-    const {
-      data: { session },
-    } = await supabaseCliente.auth.getSession();
-    const token = session?.access_token;
+    const authHeaders = await obterHeadersAuth();
     await fetch(`/api/sessoes/${id}`, {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...authHeaders,
       },
       body: JSON.stringify({ status }),
     });
@@ -114,13 +119,10 @@ export default function PaginaAgenda() {
   }
 
   async function excluirSessao(id: string) {
-    const {
-      data: { session },
-    } = await supabaseCliente.auth.getSession();
-    const token = session?.access_token;
+    const headers = await obterHeadersAuth();
     const resp = await fetch(`/api/sessoes/${id}`, {
       method: "DELETE",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      headers,
     });
 
     if (!resp.ok) {
@@ -140,6 +142,22 @@ export default function PaginaAgenda() {
     setDataModalInicial(d);
     setSessaoParaEditar(null);
     setModalAberto(true);
+  }
+
+  // Auto-scroll para o início do horário de trabalho ao carregar
+  useEffect(() => {
+    if (!gridRef.current || !horariosDisponiveis) return;
+    const [horaInicio] = horariosDisponiveis.horarioInicio.split(":").map(Number);
+    const ROW_H = 72;
+    const HEADER_H = 40;
+    gridRef.current.scrollTop = Math.max(0, (horaInicio - 1) * ROW_H + HEADER_H);
+  }, [horariosDisponiveis]);
+
+  function foraDoHorario(hora: number): boolean {
+    if (!horariosDisponiveis) return false;
+    const [hIni] = horariosDisponiveis.horarioInicio.split(":").map(Number);
+    const [hFim] = horariosDisponiveis.horarioFim.split(":").map(Number);
+    return hora < hIni || hora >= hFim;
   }
 
   const diasDaSemana = DIAS_SEMANA.map((_, i) => adicionarDias(inicioSemana, i));
@@ -206,7 +224,7 @@ export default function PaginaAgenda() {
       </div>
 
       {/* Grade semanal */}
-      <div className="flex-1 overflow-auto rounded-xl border border-[#D4C5C0] bg-white">
+      <div ref={gridRef} className="flex-1 overflow-auto rounded-xl border border-[#D4C5C0] bg-white">
         <div
           className="grid min-w-[700px]"
           style={{
@@ -253,9 +271,9 @@ export default function PaginaAgenda() {
             <div key={`row-${hora}`} className="contents">
               {/* Label de hora */}
               <div
-                className="border-b border-r border-[#D4C5C0] px-2 flex items-start pt-1.5 bg-[#F7F4F2]"
+                className={`border-b border-r border-[#D4C5C0] px-2 flex items-start pt-1.5 ${foraDoHorario(hora) ? "bg-[#F0EDE9]" : "bg-[#F7F4F2]"}`}
               >
-                <span className="text-[10px] text-[#1E2A3A]/40 font-medium tabular-nums">
+                <span className={`text-[10px] font-medium tabular-nums ${foraDoHorario(hora) ? "text-[#1E2A3A]/25" : "text-[#1E2A3A]/40"}`}>
                   {String(hora).padStart(2, "0")}:00
                 </span>
               </div>
@@ -263,11 +281,12 @@ export default function PaginaAgenda() {
               {/* Células de cada dia nessa hora */}
               {diasDaSemana.map((dia, diaIdx) => {
                 const slotsHora = sessoesNoSlot(diaIdx, hora);
+                const fora = foraDoHorario(hora);
                 return (
                   <div
                     key={`${hora}-${diaIdx}`}
                     onClick={() => abrirModalParaSlot(dia, hora)}
-                    className="border-b border-r border-[#D4C5C0] p-1 cursor-pointer hover:bg-[#F7F4F2]/70 transition-colors relative"
+                    className={`border-b border-r border-[#D4C5C0] p-1 cursor-pointer transition-colors relative ${fora ? "bg-[#F0EDE9]/60 hover:bg-[#EDE8E4]" : "hover:bg-[#F7F4F2]/70"}`}
                   >
                     {slotsHora.map((s) => (
                       <div
@@ -276,7 +295,12 @@ export default function PaginaAgenda() {
                         className={`rounded px-1.5 py-1 mb-1 text-[11px] leading-tight ${COR_STATUS[s.status]}`}
                       >
                         <div className="flex items-start justify-between gap-1">
-                          <p className="font-medium truncate">{s.paciente.nome.split(" ")[0]}</p>
+                          <div className="flex items-center gap-0.5 min-w-0">
+                            <span className="font-medium truncate">{s.paciente.nome.split(" ")[0]}</span>
+                            {fora && (
+                              <AlertTriangle size={8} className="text-amber-200 shrink-0" title="Fora do horário de atendimento" />
+                            )}
+                          </div>
                           <div className="flex gap-0.5 shrink-0">
                             {s.status === "realizada" && (
                               <Link

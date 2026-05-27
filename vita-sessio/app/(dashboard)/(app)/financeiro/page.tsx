@@ -12,7 +12,7 @@ import {
   Clock,
   Loader2,
 } from "lucide-react";
-import { supabaseCliente } from "@/lib/supabase";
+import { obterHeadersAuth } from "@/lib/auth-client";
 
 /* ─── Tipos ─────────────────────────────────────────────────────────── */
 type Cobranca = {
@@ -191,13 +191,7 @@ export default function PaginaFinanceiro() {
   const [erros, setErros] = useState<Record<string, string>>({});
 
   const obterHeaders = useCallback(async () => {
-    const {
-      data: { session },
-    } = await supabaseCliente.auth.getSession();
-    const token = session?.access_token;
-    const headers: Record<string, string> = {};
-    if (token) headers.Authorization = `Bearer ${token}`;
-    return headers;
+    return await obterHeadersAuth();
   }, []);
 
   const carregar = useCallback(async () => {

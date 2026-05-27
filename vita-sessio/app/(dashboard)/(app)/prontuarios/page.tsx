@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { FileText, Search } from "lucide-react";
-import { supabaseCliente } from "@/lib/supabase";
+import { obterHeadersAuth } from "@/lib/auth-client";
 
 type Prontuario = {
   id: string;
@@ -36,11 +36,7 @@ export default function PaginaProntuarios() {
 
   useEffect(() => {
     async function carregar() {
-      const {
-        data: { session },
-      } = await supabaseCliente.auth.getSession();
-      const token = session?.access_token;
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const headers = await obterHeadersAuth();
 
       const resp = await fetch("/api/prontuarios", { headers });
       if (resp.ok) setProntuarios(await resp.json());

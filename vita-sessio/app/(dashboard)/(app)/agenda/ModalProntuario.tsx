@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { X, CheckCircle, AlertCircle } from "lucide-react";
-import { supabaseCliente } from "@/lib/supabase";
+import { obterHeadersAuth } from "@/lib/auth-client";
 
 type Props = {
   aberto: boolean;
@@ -75,9 +75,7 @@ export function ModalProntuario({ aberto, sessaoId, pacienteNome, dataHora, onFe
     setFeedback(null);
 
     async function carregarExistente() {
-      const { data: { session } } = await supabaseCliente.auth.getSession();
-      const token = session?.access_token;
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const headers = await obterHeadersAuth();
 
       const resp = await fetch(`/api/prontuarios?sessaoId=${sessaoId}`, { headers });
       if (resp.ok) {
@@ -95,11 +93,10 @@ export function ModalProntuario({ aberto, sessaoId, pacienteNome, dataHora, onFe
     setSalvando(true);
     setFeedback(null);
 
-    const { data: { session } } = await supabaseCliente.auth.getSession();
-    const token = session?.access_token;
+    const authHeaders = await obterHeadersAuth();
     const headers = {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...authHeaders,
     };
     const corpo = { dados, avaliacao, plano };
 

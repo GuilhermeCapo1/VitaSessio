@@ -9,7 +9,7 @@ import { z } from "zod";
 import { AlertCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { supabaseCliente } from "@/lib/supabase";
+import { obterHeadersAuth } from "@/lib/auth-client";
 
 const diasSemana = [
   { id: "segunda", label: "Seg" },
@@ -73,14 +73,13 @@ export default function PaginaOnboarding() {
     setCarregando(true);
     setErroServidor(null);
 
-    const { data: { session } } = await supabaseCliente.auth.getSession();
-    const tokenAcesso = session?.access_token;
+    const authHeaders = await obterHeadersAuth();
 
     const resposta = await fetch("/api/profissionais/eu", {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
-        ...(tokenAcesso ? { Authorization: `Bearer ${tokenAcesso}` } : {}),
+        ...authHeaders,
       },
       body: JSON.stringify({
         valorSessaoPadrao: parseFloat(dados.valorSessaoPadrao),

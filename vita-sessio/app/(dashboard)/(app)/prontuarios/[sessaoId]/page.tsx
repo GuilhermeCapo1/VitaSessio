@@ -12,7 +12,7 @@ import {
   Loader2,
   Sparkles,
 } from "lucide-react";
-import { supabaseCliente } from "@/lib/supabase";
+import { obterHeadersAuth } from "@/lib/auth-client";
 import { Gravador } from "@/components/ia/Gravador";
 
 type Sessao = {
@@ -95,11 +95,7 @@ export default function PaginaProntuario() {
   const [erroIA, setErroIA] = useState<string | null>(null);
 
   const obterHeaders = useCallback(async () => {
-    const {
-      data: { session },
-    } = await supabaseCliente.auth.getSession();
-    const token = session?.access_token;
-    return token ? { Authorization: `Bearer ${token}` } : {};
+    return await obterHeadersAuth();
   }, []);
 
   useEffect(() => {

@@ -9,7 +9,7 @@ import { z } from "zod";
 import { ArrowLeft, AlertCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { supabaseCliente } from "@/lib/supabase";
+import { obterHeadersAuth } from "@/lib/auth-client";
 
 const esquemaPaciente = z.object({
   nome: z.string().min(2, "Nome deve ter pelo menos 2 caracteres"),
@@ -42,16 +42,13 @@ export default function PaginaNovoPaciente() {
     setCarregando(true);
     setErroServidor(null);
 
-    const {
-      data: { session },
-    } = await supabaseCliente.auth.getSession();
-    const token = session?.access_token;
+    const authHeaders = await obterHeadersAuth();
 
     const resposta = await fetch("/api/pacientes", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...authHeaders,
       },
       body: JSON.stringify(dados),
     });

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Calendar, Clock, Users, TrendingUp, CircleDollarSign, ChevronRight, FileText } from "lucide-react";
-import { supabaseCliente } from "@/lib/supabase";
+import { obterHeadersAuth } from "@/lib/auth-client";
 
 type Sessao = {
   id: string;
@@ -89,11 +89,7 @@ export default function PaginaDashboard() {
 
   useEffect(() => {
     async function carregar() {
-      const {
-        data: { session },
-      } = await supabaseCliente.auth.getSession();
-      const token = session?.access_token;
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const headers = await obterHeadersAuth();
       const inicio = segundaFeira(new Date()).toISOString().substring(0, 10);
 
       const [respProf, respSessoes, respPacientes, respCobrancas, respProntuarios] =
@@ -101,7 +97,7 @@ export default function PaginaDashboard() {
           fetch("/api/profissionais/eu", { headers }),
           fetch(`/api/sessoes?inicio=${inicio}`, { headers }),
           fetch("/api/pacientes", { headers }),
-          fetch(`/api/cobrancas?status=pendente&inicio=${inicio}`, { headers }),
+          fetch("/api/financeiro/resumo", { headers }),
           fetch("/api/prontuarios?limite=3", { headers }),
         ]);
 
@@ -109,9 +105,8 @@ export default function PaginaDashboard() {
       if (respSessoes.ok) setSessoes(await respSessoes.json());
       if (respPacientes.ok) setTotalPacientes((await respPacientes.json()).length);
       if (respCobrancas.ok) {
-        const cobs: Cobranca[] = await respCobrancas.json();
-        const total = cobs.reduce((acc, c) => acc + parseFloat(String(c.valor)), 0);
-        setPendenteSemana(total);
+        const { totalPendente } = await respCobrancas.json();
+        setPendenteSemana(totalPendente ?? 0);
       }
       if (respProntuarios.ok) setProntuariosRecentes(await respProntuarios.json());
 

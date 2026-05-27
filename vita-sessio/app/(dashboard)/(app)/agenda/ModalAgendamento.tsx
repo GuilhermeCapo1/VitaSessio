@@ -7,7 +7,7 @@ import { z } from "zod";
 import { X, AlertCircle } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { supabaseCliente } from "@/lib/supabase";
+import { obterHeadersAuth } from "@/lib/auth-client";
 
 type Paciente = { id: string; nome: string };
 
@@ -107,11 +107,7 @@ export function ModalAgendamento({
     setErroServidor(null);
 
     async function carregarDados() {
-      const {
-        data: { session },
-      } = await supabaseCliente.auth.getSession();
-      const token = session?.access_token;
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const headers = await obterHeadersAuth();
 
       const [resPacientes, resProfissional] = await Promise.all([
         fetch("/api/pacientes", { headers }),
@@ -177,10 +173,7 @@ export function ModalAgendamento({
     setCarregando(true);
     setErroServidor(null);
 
-    const {
-      data: { session },
-    } = await supabaseCliente.auth.getSession();
-    const token = session?.access_token;
+    const authHeaders = await obterHeadersAuth();
 
     const dataHoraISO = new Date(`${dados.data}T${dados.hora}:00`).toISOString();
     const corpo = {
@@ -197,7 +190,7 @@ export function ModalAgendamento({
       method: metodo,
       headers: {
         "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...authHeaders,
       },
       body: JSON.stringify(corpo),
     });
