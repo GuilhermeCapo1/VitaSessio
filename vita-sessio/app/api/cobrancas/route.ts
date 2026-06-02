@@ -183,8 +183,10 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(cobranca, { status: 201 });
   } catch (error) {
-    const mensagem =
-      error instanceof Error ? error.message : "Erro interno ao criar cobrança";
-    return NextResponse.json({ erro: mensagem }, { status: 500 });
+    console.error("[COBRANCAS_POST] Erro:", error);
+    return NextResponse.json(
+      { erro: "Erro ao criar cobrança. Tente novamente." },
+      { status: 500 }
+    );
   }
 }

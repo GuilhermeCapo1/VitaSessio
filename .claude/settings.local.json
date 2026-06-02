@@ -9,7 +9,8 @@
       "Bash(npx tsc *)",
       "Bash(npx @claude-flow/cli@latest hooks pre-edit --file \"C:/Projetos/VitaSessio/vita-sessio/app/\\(dashboard\\)/\\(app\\)/configuracoes/page.tsx\")",
       "Bash(Remove-Item \"C:\\\\Projetos\\\\VitaSessio\\\\vita-sessio\\\\proxy.ts\" -Force)",
-      "Bash(Write-Output \"proxy.ts deletado\")"
+      "Bash(Write-Output \"proxy.ts deletado\")",
+      "Bash(npm run *)"
     ]
   }
 }

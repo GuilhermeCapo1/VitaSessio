@@ -10,7 +10,9 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = req.nextUrl;
-    const limite = Math.min(parseInt(searchParams.get("limite") ?? "50"), 200);
+    const limiteParam = searchParams.get("limite");
+    const limiteNum = limiteParam ? parseInt(limiteParam, 10) : 50;
+    const limite = !isNaN(limiteNum) ? Math.min(Math.max(limiteNum, 1), 200) : 50;
 
     const logs = await prisma.auditLog.findMany({
       where: { profissionalId },

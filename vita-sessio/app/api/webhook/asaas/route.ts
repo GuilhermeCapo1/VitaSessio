@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "crypto"
 import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
@@ -19,9 +20,16 @@ const EVENTOS_CONFIRMADOS = ["PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"]
 
 export async function POST(req: NextRequest) {
   try {
-    // Verificação do token de acesso do Asaas
+    // Verificação do token de acesso do Asaas (comparação em tempo constante)
     const token = req.headers.get("asaas-access-token")
-    if (!token || token !== process.env.ASAAS_WEBHOOK_SECRET) {
+    const segredo = process.env.ASAAS_WEBHOOK_SECRET ?? ""
+    const bufToken = Buffer.from(token ?? "")
+    const bufSegredo = Buffer.from(segredo)
+    const tokenInvalido =
+      bufToken.length === 0 ||
+      bufToken.length !== bufSegredo.length ||
+      !timingSafeEqual(bufToken, bufSegredo)
+    if (tokenInvalido) {
       return new NextResponse(null, { status: 401 })
     }
 

@@ -76,6 +76,8 @@ export async function GET(req: NextRequest) {
     // Listar todos os prontuários do profissional
     const busca = searchParams.get("q")?.trim();
     const limite = searchParams.get("limite");
+    const limiteNum = limite ? parseInt(limite, 10) : undefined;
+    const take = limiteNum && !isNaN(limiteNum) ? Math.min(limiteNum, 100) : undefined;
 
     const prontuarios = await prisma.prontuario.findMany({
       where: {
@@ -90,7 +92,7 @@ export async function GET(req: NextRequest) {
         paciente: { select: { id: true, nome: true } },
       },
       orderBy: { sessao: { dataHora: "desc" } },
-      ...(limite ? { take: parseInt(limite) } : {}),
+      ...(take !== undefined ? { take } : {}),
     });
     return NextResponse.json(prontuarios);
   } catch (error) {

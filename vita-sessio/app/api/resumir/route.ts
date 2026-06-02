@@ -4,7 +4,7 @@ import { obterProfissionalId } from "@/lib/auth-api";
 import openai from "@/lib/openai";
 
 const esquema = z.object({
-  transcricao: z.string().min(10, "Transcrição muito curta"),
+  transcricao: z.string().min(10, "Transcrição muito curta").max(50_000, "Transcrição muito longa"),
 });
 
 const PROMPT_SISTEMA = `Você é um assistente especializado em psicologia clínica brasileiro.

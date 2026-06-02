@@ -42,7 +42,7 @@ yarn-error.log*
 next-env.d.ts
 
 # prisma — cliente gerado e banco local de desenvolvimento
-/app/generated/prisma
+app/generated/
 prisma/*.db
 prisma/*.db-journal
 
