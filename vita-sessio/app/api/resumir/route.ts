@@ -1,23 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { obterProfissionalId } from "@/lib/auth-api";
+import { prisma } from "@/lib/prisma";
 import openai from "@/lib/openai";
+import { selecionarTemplatePrompt } from "@/lib/templates-prontuario";
 
 const esquema = z.object({
   transcricao: z.string().min(10, "Transcrição muito curta").max(50_000, "Transcrição muito longa"),
 });
-
-const PROMPT_SISTEMA = `Você é um assistente especializado em psicologia clínica brasileiro.
-Analise a transcrição de uma sessão de psicoterapia e preencha o prontuário no formato DAP.
-
-Responda SOMENTE em JSON válido com estas três chaves:
-- "dados": relato subjetivo do paciente — o que ele trouxe, relatou e sentiu durante a sessão
-- "avaliacao": interpretação clínica do psicólogo — padrões observados, hipóteses, evolução terapêutica
-- "plano": próximos passos — tarefas para o paciente, temas para a próxima sessão, encaminhamentos
-
-Use linguagem técnica e profissional em português brasileiro.
-Mantenha confidencialidade: não repita nomes reais que apareçam na transcrição.
-Seja objetivo e conciso em cada campo.`;
 
 export async function POST(req: NextRequest) {
   try {
@@ -37,12 +27,20 @@ export async function POST(req: NextRequest) {
 
     const { transcricao } = resultado.data;
 
+    const profissional = await prisma.profissional.findUnique({
+      where: { id: profissionalId },
+      select: { especialidade: true },
+    });
+
+    const especialidade = profissional?.especialidade ?? "psicologia";
+    const promptSistema = selecionarTemplatePrompt(especialidade);
+
     const resposta = await openai.chat.completions.create({
       model: "gpt-4o-mini",
       response_format: { type: "json_object" },
       temperature: 0.3,
       messages: [
-        { role: "system", content: PROMPT_SISTEMA },
+        { role: "system", content: promptSistema },
         { role: "user", content: `Transcrição da sessão:\n\n${transcricao}` },
       ],
     });

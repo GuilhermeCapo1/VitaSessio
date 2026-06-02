@@ -14,12 +14,14 @@ import {
 } from "lucide-react";
 import { obterHeadersAuth } from "@/lib/auth-client";
 import { Gravador } from "@/components/ia/Gravador";
+import { selecionarRotulosCampos } from "@/lib/templates-prontuario";
 
 type Sessao = {
   dataHora: string;
   duracaoMin: number;
   status: string;
   paciente: { id: string; nome: string };
+  profissional?: { especialidade: string };
 };
 
 type Prontuario = {
@@ -81,6 +83,7 @@ export default function PaginaProntuario() {
   const sessaoId = params.sessaoId as string;
 
   const [sessao, setSessao] = useState<Sessao | null>(null);
+  const [especialidade, setEspecialidade] = useState("psicologia");
   const [prontuarioId, setProntuarioId] = useState<string | null>(null);
   const [dados, setDados] = useState("");
   const [avaliacao, setAvaliacao] = useState("");
@@ -102,12 +105,17 @@ export default function PaginaProntuario() {
     async function carregar() {
       const headers = await obterHeaders();
 
-      const [respSessao, respProntuario] = await Promise.all([
+      const [respSessao, respProntuario, respProfissional] = await Promise.all([
         fetch(`/api/sessoes/${sessaoId}`, { headers }),
         fetch(`/api/prontuarios?sessaoId=${sessaoId}`, { headers }),
+        fetch("/api/profissionais/eu", { headers }),
       ]);
 
       if (respSessao.ok) setSessao(await respSessao.json());
+      if (respProfissional.ok) {
+        const prof = await respProfissional.json();
+        setEspecialidade(prof.especialidade ?? "psicologia");
+      }
 
       if (respProntuario.ok) {
         const p: Prontuario = await respProntuario.json();
@@ -289,33 +297,38 @@ export default function PaginaProntuario() {
           </div>
         )}
 
-        {/* Campos DAP */}
-        <AutoTextarea
-          id="dados"
-          label="D — Dados"
-          descricao="O que o paciente relatou durante a sessão"
-          valor={dados}
-          onChange={setDados}
-          placeholder="Descreva o relato subjetivo do paciente: o que trouxe, como se sentiu, eventos da semana..."
-        />
-
-        <AutoTextarea
-          id="avaliacao"
-          label="A — Avaliação"
-          descricao="Interpretação clínica e observações da sessão"
-          valor={avaliacao}
-          onChange={setAvaliacao}
-          placeholder="Análise clínica: padrões observados, hipóteses, evolução em relação às sessões anteriores..."
-        />
-
-        <AutoTextarea
-          id="plano"
-          label="P — Plano"
-          descricao="Próximos passos, tarefas e encaminhamentos"
-          valor={plano}
-          onChange={setPlano}
-          placeholder="Tarefas para o paciente, temas para próxima sessão, encaminhamentos, mudanças no plano terapêutico..."
-        />
+        {/* Campos do prontuário */}
+        {(() => {
+          const rotulos = selecionarRotulosCampos(especialidade);
+          return (
+            <>
+              <AutoTextarea
+                id="dados"
+                label={rotulos.dados}
+                descricao="Relato e observações da sessão"
+                valor={dados}
+                onChange={setDados}
+                placeholder="Descreva os dados e observações da sessão..."
+              />
+              <AutoTextarea
+                id="avaliacao"
+                label={rotulos.avaliacao}
+                descricao="Interpretação clínica e avaliação"
+                valor={avaliacao}
+                onChange={setAvaliacao}
+                placeholder="Análise clínica: padrões observados, hipóteses, evolução..."
+              />
+              <AutoTextarea
+                id="plano"
+                label={rotulos.plano}
+                descricao="Próximos passos e encaminhamentos"
+                valor={plano}
+                onChange={setPlano}
+                placeholder="Condutas, tarefas, metas e encaminhamentos..."
+              />
+            </>
+          );
+        })()}
 
         {/* Botão salvar */}
         <div className="flex items-center gap-3 pt-2">

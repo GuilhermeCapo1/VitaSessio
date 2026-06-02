@@ -26,11 +26,13 @@ model Profissional {
   criadoEm                 DateTime  @default(now())
   atualizadoEm             DateTime  @updatedAt
 
-  pacientes   Paciente[]
-  sessoes     Sessao[]
-  prontuarios Prontuario[]
-  cobrancas   Cobranca[]
-  auditLogs   AuditLog[]
+  pacientes    Paciente[]
+  sessoes      Sessao[]
+  prontuarios  Prontuario[]
+  cobrancas    Cobranca[]
+  auditLogs    AuditLog[]
+  medicamentos Medicamento[]
+  anamneses    Anamnese[]
 
   @@index([email])
 }
@@ -56,6 +58,8 @@ model Paciente {
   sessoes        Sessao[]
   prontuarios    Prontuario[]
   cobrancas      Cobranca[]
+  medicamentos   Medicamento[]
+  anamnese       Anamnese?
 
   @@index([profissionalId])
   @@index([nome])
@@ -146,4 +150,41 @@ model AuditLog {
 
   @@index([profissionalId])
   @@index([criadoEm])
+}
+
+model Medicamento {
+  id             String       @id @default(uuid())
+  pacienteId     String
+  paciente       Paciente     @relation(fields: [pacienteId], references: [id])
+  profissionalId String
+  profissional   Profissional @relation(fields: [profissionalId], references: [id])
+  nome           String
+  dosagem        String?
+  frequencia     String?
+  observacoes    String?
+  ativo          Boolean      @default(true)
+  criadoEm       DateTime     @default(now())
+  atualizadoEm   DateTime     @updatedAt
+
+  @@index([pacienteId])
+  @@index([profissionalId])
+}
+
+model Anamnese {
+  id                  String       @id @default(uuid())
+  pacienteId          String       @unique
+  paciente            Paciente     @relation(fields: [pacienteId], references: [id])
+  profissionalId      String
+  profissional        Profissional @relation(fields: [profissionalId], references: [id])
+  perfil              String       @default("adulto")
+  queixaPrincipal     String?
+  historicoDoenca     String?
+  historicoClinico    String?
+  historicoFamiliar   String?
+  habitosVida         String?
+  dadosComplementares Json?
+  criadoEm            DateTime     @default(now())
+  atualizadoEm        DateTime     @updatedAt
+
+  @@index([profissionalId])
 }
