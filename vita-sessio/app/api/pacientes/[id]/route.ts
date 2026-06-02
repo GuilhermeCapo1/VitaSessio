@@ -10,6 +10,10 @@ const esquemaEdicao = z.object({
   email: z.string().email().optional().or(z.literal("")),
   dataNascimento: z.string().optional(),
   observacoes: z.string().optional(),
+  contatoEmergenciaNome: z.string().optional(),
+  contatoEmergenciaTelefone: z.string().optional(),
+  contatoEmergenciaRelacao: z.string().optional(),
+  planoSaude: z.string().optional(),
 });
 
 type Params = { params: Promise<{ id: string }> };
@@ -25,6 +29,20 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     const paciente = await prisma.paciente.findFirst({
       where: { id, profissionalId, arquivado: false },
+      select: {
+        id: true,
+        nome: true,
+        telefone: true,
+        email: true,
+        dataNascimento: true,
+        observacoes: true,
+        contatoEmergenciaNome: true,
+        contatoEmergenciaTelefone: true,
+        contatoEmergenciaRelacao: true,
+        planoSaude: true,
+        criadoEm: true,
+        atualizadoEm: true,
+      },
     });
 
     if (!paciente) {
@@ -79,6 +97,16 @@ export async function PATCH(req: NextRequest, { params }: Params) {
           dataNascimento: d.dataNascimento ? new Date(d.dataNascimento) : null,
         }),
         ...(d.observacoes !== undefined && { observacoes: d.observacoes || null }),
+        ...(d.contatoEmergenciaNome !== undefined && {
+          contatoEmergenciaNome: d.contatoEmergenciaNome || null,
+        }),
+        ...(d.contatoEmergenciaTelefone !== undefined && {
+          contatoEmergenciaTelefone: d.contatoEmergenciaTelefone || null,
+        }),
+        ...(d.contatoEmergenciaRelacao !== undefined && {
+          contatoEmergenciaRelacao: d.contatoEmergenciaRelacao || null,
+        }),
+        ...(d.planoSaude !== undefined && { planoSaude: d.planoSaude || null }),
       },
     });
 

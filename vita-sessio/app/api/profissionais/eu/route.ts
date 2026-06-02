@@ -60,6 +60,8 @@ export async function GET(req: NextRequest) {
         valorSessaoPadrao: true,
         duracaoPadraoMin: true,
         horariosDisponiveis: true,
+        especialidade: true,
+        registroProfissional: true,
       },
     });
 
@@ -79,6 +81,15 @@ export async function GET(req: NextRequest) {
   }
 }
 
+const especialidadesValidas = z.enum([
+  "psicologia",
+  "fisioterapia",
+  "nutricao",
+  "fonoaudiologia",
+  "terapia_ocupacional",
+  "outro",
+]);
+
 const esquemaAtualizacao = z.object({
   nome: z.string().min(3).optional(),
   crp: z.string().regex(/^\d{2}\/\d{5,6}$/).optional(),
@@ -86,6 +97,8 @@ const esquemaAtualizacao = z.object({
   duracaoPadraoMin: z.number().min(10).max(240).optional(),
   telefone: z.string().optional(),
   onboardingFeito: z.boolean().optional(),
+  especialidade: especialidadesValidas.optional(),
+  registroProfissional: z.string().optional(),
   horariosDisponiveis: z
     .object({
       dias: z.array(z.string()),
@@ -122,6 +135,8 @@ export async function PATCH(requisicao: NextRequest) {
         ...(d.duracaoPadraoMin !== undefined && { duracaoPadraoMin: d.duracaoPadraoMin }),
         ...(d.telefone !== undefined && { telefone: d.telefone }),
         ...(d.onboardingFeito !== undefined && { onboardingFeito: d.onboardingFeito }),
+        ...(d.especialidade !== undefined && { especialidade: d.especialidade }),
+        ...(d.registroProfissional !== undefined && { registroProfissional: d.registroProfissional }),
         ...(d.horariosDisponiveis !== undefined && {
           horariosDisponiveis: d.horariosDisponiveis,
         }),
@@ -133,6 +148,8 @@ export async function PATCH(requisicao: NextRequest) {
         onboardingFeito: true,
         valorSessaoPadrao: true,
         duracaoPadraoMin: true,
+        especialidade: true,
+        registroProfissional: true,
       },
     });
 

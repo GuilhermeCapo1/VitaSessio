@@ -21,7 +21,22 @@ const diasSemana = [
   { id: "domingo", label: "Dom" },
 ];
 
+const ESPECIALIDADES = [
+  { valor: "psicologia", rotulo: "Psicologia", registro: "CRP" },
+  { valor: "fisioterapia", rotulo: "Fisioterapia", registro: "CREFITO" },
+  { valor: "nutricao", rotulo: "Nutrição", registro: "CRN" },
+  { valor: "fonoaudiologia", rotulo: "Fonoaudiologia", registro: "CRFa" },
+  { valor: "terapia_ocupacional", rotulo: "Terapia Ocupacional", registro: "CREFTO" },
+  { valor: "outro", rotulo: "Outro", registro: "Registro" },
+] as const;
+
+type ValorEspecialidade = (typeof ESPECIALIDADES)[number]["valor"];
+
 const esquemaOnboarding = z.object({
+  especialidade: z.enum(
+    ESPECIALIDADES.map((e) => e.valor) as [ValorEspecialidade, ...ValorEspecialidade[]]
+  ),
+  registroProfissional: z.string().min(1, "Informe seu número de registro"),
   valorSessaoPadrao: z
     .string()
     .min(1, "Informe o valor da sessão")
@@ -60,10 +75,13 @@ export default function PaginaOnboarding() {
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors },
   } = useForm<DadosOnboarding>({
     resolver: zodResolver(esquemaOnboarding),
     defaultValues: {
+      especialidade: "psicologia",
+      registroProfissional: "",
       valorSessaoPadrao: "150",
       duracaoPadraoMin: "50",
     },
@@ -82,6 +100,8 @@ export default function PaginaOnboarding() {
         ...authHeaders,
       },
       body: JSON.stringify({
+        especialidade: dados.especialidade,
+        registroProfissional: dados.registroProfissional,
         valorSessaoPadrao: parseFloat(dados.valorSessaoPadrao),
         duracaoPadraoMin: parseInt(dados.duracaoPadraoMin),
         onboardingFeito: true,
@@ -135,6 +155,44 @@ export default function PaginaOnboarding() {
           </p>
 
           <form onSubmit={handleSubmit(aoSubmeter)} className="space-y-5">
+            <div className="space-y-1.5">
+              <Label className={labelClass}>Especialidade</Label>
+              <select
+                className="h-10 w-full border border-[#D4C5C0] bg-white rounded-md px-3 text-sm text-[#1E2A3A] focus:outline-none focus:border-[#C9847A] transition-colors"
+                {...register("especialidade")}
+              >
+                {ESPECIALIDADES.map((e) => (
+                  <option key={e.valor} value={e.valor}>
+                    {e.rotulo}
+                  </option>
+                ))}
+              </select>
+              {errors.especialidade && (
+                <p className="text-sm text-[#C0392B]">
+                  <AlertCircle size={13} className="inline mr-1" />
+                  {errors.especialidade.message}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className={labelClass}>
+                {ESPECIALIDADES.find((e) => e.valor === watch("especialidade"))?.registro ?? "Registro"}
+              </Label>
+              <Input
+                type="text"
+                placeholder="Número de registro"
+                className={inputClass}
+                {...register("registroProfissional")}
+              />
+              {errors.registroProfissional && (
+                <p className="text-sm text-[#C0392B]">
+                  <AlertCircle size={13} className="inline mr-1" />
+                  {errors.registroProfissional.message}
+                </p>
+              )}
+            </div>
+
             <div className="space-y-1.5">
               <Label htmlFor="valorSessaoPadrao" className={labelClass}>
                 Valor por sessão (R$)

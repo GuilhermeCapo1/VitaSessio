@@ -21,6 +21,10 @@ type Paciente = {
   email: string | null;
   dataNascimento: string | null;
   observacoes: string | null;
+  contatoEmergenciaNome: string | null;
+  contatoEmergenciaTelefone: string | null;
+  contatoEmergenciaRelacao: string | null;
+  planoSaude: string | null;
   criadoEm: string;
 };
 
@@ -64,6 +68,14 @@ export default function PaginaDetalhesPaciente() {
   const [prontuarios, setProntuarios] = useState<ProntuarioItem[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [arquivando, setArquivando] = useState(false);
+  const [editandoInfo, setEditandoInfo] = useState(false);
+  const [salvandoInfo, setSalvandoInfo] = useState(false);
+  const [dadosEmergencia, setDadosEmergencia] = useState({
+    contatoEmergenciaNome: "",
+    contatoEmergenciaTelefone: "",
+    contatoEmergenciaRelacao: "",
+    planoSaude: "",
+  });
 
   useEffect(() => {
     async function carregar() {
@@ -76,7 +88,14 @@ export default function PaginaDetalhesPaciente() {
       ]);
 
       if (respPaciente.ok) {
-        setPaciente(await respPaciente.json());
+        const p = await respPaciente.json();
+        setPaciente(p);
+        setDadosEmergencia({
+          contatoEmergenciaNome: p.contatoEmergenciaNome ?? "",
+          contatoEmergenciaTelefone: p.contatoEmergenciaTelefone ?? "",
+          contatoEmergenciaRelacao: p.contatoEmergenciaRelacao ?? "",
+          planoSaude: p.planoSaude ?? "",
+        });
       } else {
         roteador.push("/pacientes");
       }
@@ -96,6 +115,22 @@ export default function PaginaDetalhesPaciente() {
       headers,
     });
     roteador.push("/pacientes");
+  }
+
+  async function aoSalvarInfoAdicionais() {
+    setSalvandoInfo(true);
+    const headers = await obterHeadersAuth();
+    const resp = await fetch(`/api/pacientes/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: JSON.stringify(dadosEmergencia),
+    });
+    if (resp.ok) {
+      const atualizado = await resp.json();
+      setPaciente((prev) => (prev ? { ...prev, ...atualizado } : prev));
+      setEditandoInfo(false);
+    }
+    setSalvandoInfo(false);
   }
 
   function formatarData(iso: string | null): string {
@@ -189,6 +224,120 @@ export default function PaginaDetalhesPaciente() {
             <p className="text-sm text-[#1E2A3A]/70 leading-relaxed whitespace-pre-wrap">
               {paciente.observacoes}
             </p>
+          </div>
+        )}
+      </section>
+
+      {/* Informações adicionais */}
+      <section className="bg-white border border-[#D4C5C0]/60 rounded-lg p-6 mb-6">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-xs font-semibold tracking-widest uppercase text-[#1E2A3A]/40">
+            Informações adicionais
+          </h2>
+          {!editandoInfo && (
+            <button
+              onClick={() => setEditandoInfo(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-[#D4C5C0] text-[#1E2A3A]/60 rounded-md hover:border-[#1E2A3A]/40 hover:text-[#1E2A3A] transition-all"
+            >
+              <Pencil size={12} />
+              Editar
+            </button>
+          )}
+        </div>
+
+        {editandoInfo ? (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs text-[#1E2A3A]/40 block mb-1">Nome do contato</label>
+                <input
+                  type="text"
+                  value={dadosEmergencia.contatoEmergenciaNome}
+                  onChange={(e) =>
+                    setDadosEmergencia((p) => ({ ...p, contatoEmergenciaNome: e.target.value }))
+                  }
+                  placeholder="Nome completo"
+                  className="w-full h-9 px-3 text-sm border border-[#D4C5C0] rounded-md focus:outline-none focus:border-[#C9847A] bg-white"
+                />
+              </div>
+              <div>
+                <label className="text-xs text-[#1E2A3A]/40 block mb-1">Telefone de emergência</label>
+                <input
+                  type="tel"
+                  value={dadosEmergencia.contatoEmergenciaTelefone}
+                  onChange={(e) =>
+                    setDadosEmergencia((p) => ({ ...p, contatoEmergenciaTelefone: e.target.value }))
+                  }
+                  placeholder="(11) 99999-9999"
+                  className="w-full h-9 px-3 text-sm border border-[#D4C5C0] rounded-md focus:outline-none focus:border-[#C9847A] bg-white"
+                />
+              </div>
+              <div>
+                <label className="text-xs text-[#1E2A3A]/40 block mb-1">Relação</label>
+                <input
+                  type="text"
+                  value={dadosEmergencia.contatoEmergenciaRelacao}
+                  onChange={(e) =>
+                    setDadosEmergencia((p) => ({ ...p, contatoEmergenciaRelacao: e.target.value }))
+                  }
+                  placeholder="Ex: cônjuge, mãe, filho"
+                  className="w-full h-9 px-3 text-sm border border-[#D4C5C0] rounded-md focus:outline-none focus:border-[#C9847A] bg-white"
+                />
+              </div>
+              <div>
+                <label className="text-xs text-[#1E2A3A]/40 block mb-1">Plano de saúde</label>
+                <input
+                  type="text"
+                  value={dadosEmergencia.planoSaude}
+                  onChange={(e) =>
+                    setDadosEmergencia((p) => ({ ...p, planoSaude: e.target.value }))
+                  }
+                  placeholder="Ex: Unimed, Bradesco Saúde"
+                  className="w-full h-9 px-3 text-sm border border-[#D4C5C0] rounded-md focus:outline-none focus:border-[#C9847A] bg-white"
+                />
+              </div>
+            </div>
+            <div className="flex gap-2 pt-1">
+              <button
+                onClick={aoSalvarInfoAdicionais}
+                disabled={salvandoInfo}
+                className="px-4 py-1.5 bg-[#C9847A] hover:bg-[#B5706A] text-white rounded-md text-xs font-medium transition-all disabled:opacity-50"
+              >
+                {salvandoInfo ? "Salvando..." : "Salvar"}
+              </button>
+              <button
+                onClick={() => setEditandoInfo(false)}
+                className="px-4 py-1.5 border border-[#D4C5C0] text-[#1E2A3A]/60 rounded-md text-xs hover:text-[#1E2A3A] transition-colors"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <InfoItem
+              icone={<Phone size={15} />}
+              label="Contato de emergência"
+              valor={
+                paciente.contatoEmergenciaNome
+                  ? `${paciente.contatoEmergenciaNome}${
+                      paciente.contatoEmergenciaRelacao
+                        ? ` (${paciente.contatoEmergenciaRelacao})`
+                        : ""
+                    }`
+                  : "—"
+              }
+            />
+            <InfoItem
+              icone={<Phone size={15} />}
+              label="Telefone de emergência"
+              valor={paciente.contatoEmergenciaTelefone ?? "—"}
+            />
+            <InfoItem
+              icone={<FileText size={15} />}
+              label="Plano de saúde"
+              valor={paciente.planoSaude ?? "—"}
+            />
           </div>
         )}
       </section>

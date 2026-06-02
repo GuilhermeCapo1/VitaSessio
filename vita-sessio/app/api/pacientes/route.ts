@@ -20,6 +20,10 @@ const esquemaNovoPaciente = z.object({
       { message: "Data de nascimento inválida" }
     ),
   observacoes: z.string().optional(),
+  contatoEmergenciaNome: z.string().optional(),
+  contatoEmergenciaTelefone: z.string().optional(),
+  contatoEmergenciaRelacao: z.string().optional(),
+  planoSaude: z.string().optional(),
 });
 
 export async function GET(req: NextRequest) {
@@ -75,7 +79,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { nome, telefone, email, dataNascimento, observacoes } = resultado.data;
+    const {
+      nome,
+      telefone,
+      email,
+      dataNascimento,
+      observacoes,
+      contatoEmergenciaNome,
+      contatoEmergenciaTelefone,
+      contatoEmergenciaRelacao,
+      planoSaude,
+    } = resultado.data;
 
     const paciente = await prisma.paciente.create({
       data: {
@@ -85,6 +99,10 @@ export async function POST(req: NextRequest) {
         email: email || null,
         dataNascimento: dataNascimento ? new Date(dataNascimento) : null,
         observacoes: observacoes || null,
+        contatoEmergenciaNome: contatoEmergenciaNome || null,
+        contatoEmergenciaTelefone: contatoEmergenciaTelefone || null,
+        contatoEmergenciaRelacao: contatoEmergenciaRelacao || null,
+        planoSaude: planoSaude || null,
       },
     });
 

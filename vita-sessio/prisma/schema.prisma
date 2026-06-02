@@ -21,6 +21,8 @@ model Profissional {
   agendadoParaExclusaoEm   DateTime?
   consentimentoAceitoEm    DateTime?
   consentimentoVersao      String?
+  especialidade            String    @default("psicologia")
+  registroProfissional     String?
   criadoEm                 DateTime  @default(now())
   atualizadoEm             DateTime  @updatedAt
 
@@ -42,6 +44,10 @@ model Paciente {
   email          String?
   dataNascimento DateTime?
   observacoes    String?
+  contatoEmergenciaNome      String?
+  contatoEmergenciaTelefone  String?
+  contatoEmergenciaRelacao   String?
+  planoSaude                 String?
   arquivado      Boolean      @default(false)
   criadoEm       DateTime     @default(now())
   atualizadoEm   DateTime     @updatedAt
@@ -67,6 +73,9 @@ model Sessao {
   status         String       @default("agendada")
   arquivado      Boolean      @default(false)
   audioUrl       String?
+  recorrencia        String?
+  recorrenciaGrupoId String?
+  lembretEnviado     Boolean  @default(false)
   criadoEm       DateTime     @default(now())
   atualizadoEm   DateTime     @updatedAt
 
@@ -114,6 +123,7 @@ model Cobranca {
   asaasPixQrCode       String?
   asaasPixQrCodeImagem String?
   paidAt               DateTime?
+  lembretePagamentoEnviadoEm DateTime?
   criadoEm             DateTime     @default(now())
   atualizadoEm         DateTime     @updatedAt
 

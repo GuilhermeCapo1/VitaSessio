@@ -84,6 +84,10 @@ export function ModalAgendamento({
   const [dropdownAberto, setDropdownAberto] = useState(false);
   const [erroServidor, setErroServidor] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
+  const [recorrenciaAtiva, setRecorrenciaAtiva] = useState(false);
+  const [recorrencia, setRecorrencia] = useState<"semanal" | "quinzenal" | "mensal">("semanal");
+  const [quantidadeSemanas, setQuantidadeSemanas] = useState(4);
+  const [datasIgnoradas, setDatasIgnoradas] = useState<string[]>([]);
 
   const modoEdicao = !!sessaoParaEditar;
 
@@ -96,7 +100,11 @@ export function ModalAgendamento({
   } = useForm<DadosForm>({ resolver: zodResolver(esquema) });
 
   useEffect(() => {
-    if (!aberto) return;
+    if (!aberto) {
+      setRecorrenciaAtiva(false);
+      setDatasIgnoradas([]);
+      return;
+    }
     setBuscaPaciente("");
     setDropdownAberto(false);
     setErroServidor(null);
@@ -165,16 +173,22 @@ export function ModalAgendamento({
   async function aoSubmeter(dados: DadosForm) {
     setCarregando(true);
     setErroServidor(null);
+    setDatasIgnoradas([]);
 
     const authHeaders = await obterHeadersAuth();
 
     const dataHoraISO = new Date(`${dados.data}T${dados.hora}:00`).toISOString();
-    const corpo = {
+    const corpo: Record<string, unknown> = {
       pacienteId: dados.pacienteId,
       dataHora: dataHoraISO,
       duracaoMin: parseInt(dados.duracaoMin),
       valor: parseFloat(dados.valor),
     };
+
+    if (!modoEdicao && recorrenciaAtiva) {
+      corpo.recorrencia = recorrencia;
+      corpo.quantidadeSemanas = quantidadeSemanas;
+    }
 
     const url = modoEdicao ? `/api/sessoes/${sessaoParaEditar!.id}` : "/api/sessoes";
     const metodo = modoEdicao ? "PATCH" : "POST";
@@ -191,6 +205,16 @@ export function ModalAgendamento({
     if (!resp.ok) {
       const erro = await resp.json().catch(() => ({}));
       setErroServidor(erro.erro ?? "Erro ao salvar sessão.");
+      setCarregando(false);
+      return;
+    }
+
+    const dadosResposta = await resp.json();
+
+    const datasIgnoradasResposta = (dadosResposta as { datasIgnoradas?: string[] }).datasIgnoradas;
+    if (recorrenciaAtiva && datasIgnoradasResposta && datasIgnoradasResposta.length > 0) {
+      setDatasIgnoradas(datasIgnoradasResposta);
+      onSalvo();
       setCarregando(false);
       return;
     }
@@ -352,6 +376,90 @@ export function ModalAgendamento({
               )}
             </div>
           </div>
+
+          {/* Recorrência — apenas para novos agendamentos */}
+          {!modoEdicao && (
+            <div className="space-y-3 pt-1">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setRecorrenciaAtiva((v) => !v)}
+                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+                    recorrenciaAtiva ? "bg-[#C9847A]" : "bg-[#D4C5C0]"
+                  }`}
+                  aria-label="Ativar repetição"
+                >
+                  <span
+                    className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
+                      recorrenciaAtiva ? "translate-x-4" : "translate-x-1"
+                    }`}
+                  />
+                </button>
+                <span className={labelClass}>Repetir</span>
+              </div>
+
+              {recorrenciaAtiva && (
+                <div className="grid grid-cols-2 gap-3 pl-1">
+                  <div className="space-y-1.5">
+                    <Label className={labelClass}>Frequência</Label>
+                    <select
+                      value={recorrencia}
+                      onChange={(e) =>
+                        setRecorrencia(e.target.value as "semanal" | "quinzenal" | "mensal")
+                      }
+                      className={`${inputClass} text-sm`}
+                    >
+                      <option value="semanal">Semanal</option>
+                      <option value="quinzenal">Quinzenal</option>
+                      <option value="mensal">Mensal</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className={labelClass}>
+                      {recorrencia === "mensal" ? "Meses" : "Semanas"}
+                    </Label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={52}
+                      value={quantidadeSemanas}
+                      onChange={(e) =>
+                        setQuantidadeSemanas(Math.min(52, Math.max(1, parseInt(e.target.value) || 1)))
+                      }
+                      className={`${inputClass} w-full px-3 text-sm`}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {datasIgnoradas.length > 0 && (
+            <div className="bg-amber-50 border border-amber-200 rounded-md p-3 text-xs text-amber-800">
+              <p className="font-medium mb-1">
+                {datasIgnoradas.length} data(s) ignorada(s) por conflito:
+              </p>
+              <ul className="space-y-0.5">
+                {datasIgnoradas.map((d) => (
+                  <li key={d}>
+                    {new Date(d).toLocaleDateString("pt-BR", {
+                      weekday: "short",
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                onClick={onFechar}
+                className="mt-2 text-amber-700 underline text-xs"
+              >
+                Fechar
+              </button>
+            </div>
+          )}
 
           {erroServidor && (
             <p className="text-sm text-[#C0392B] flex items-center gap-1">
