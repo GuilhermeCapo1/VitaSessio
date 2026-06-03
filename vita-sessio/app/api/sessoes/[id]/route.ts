@@ -14,6 +14,12 @@ const esquemaEdicao = z.object({
   dataHora: z.string().datetime("Data/hora inválida").optional(),
   duracaoMin: z.number().int().min(10).max(240).optional(),
   valor: z.number().min(0).optional(),
+  tipoSessao: z.enum(["presencial", "online"]).optional().nullable(),
+  assemblyTranscriptId: z.string().optional().nullable(),
+  transcricaoStatus: z.enum(["processando", "concluido", "erro"]).optional().nullable(),
+  sessaoIniciada: z.boolean().optional(),
+  sessaoIniciadaEm: z.string().datetime().optional().nullable(),
+  sessaoEncerradaEm: z.string().datetime().optional().nullable(),
 });
 
 type Params = { params: Promise<{ id: string }> };
@@ -70,7 +76,19 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       );
     }
 
-    const { status, pacienteId, dataHora, duracaoMin, valor } = resultado.data;
+    const {
+      status,
+      pacienteId,
+      dataHora,
+      duracaoMin,
+      valor,
+      tipoSessao,
+      assemblyTranscriptId,
+      transcricaoStatus,
+      sessaoIniciada,
+      sessaoIniciadaEm,
+      sessaoEncerradaEm,
+    } = resultado.data;
 
     if (pacienteId) {
       const paciente = await prisma.paciente.findFirst({
@@ -120,6 +138,12 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         ...(dataHora !== undefined && { dataHora: new Date(dataHora) }),
         ...(duracaoMin !== undefined && { duracaoMin }),
         ...(valor !== undefined && { valor }),
+        ...(tipoSessao !== undefined && { tipoSessao }),
+        ...(assemblyTranscriptId !== undefined && { assemblyTranscriptId }),
+        ...(transcricaoStatus !== undefined && { transcricaoStatus }),
+        ...(sessaoIniciada !== undefined && { sessaoIniciada }),
+        ...(sessaoIniciadaEm !== undefined && { sessaoIniciadaEm: sessaoIniciadaEm ? new Date(sessaoIniciadaEm) : null }),
+        ...(sessaoEncerradaEm !== undefined && { sessaoEncerradaEm: sessaoEncerradaEm ? new Date(sessaoEncerradaEm) : null }),
       },
       include: {
         paciente: { select: { id: true, nome: true } },

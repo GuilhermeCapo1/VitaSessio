@@ -62,6 +62,7 @@ export async function GET(req: NextRequest) {
         horariosDisponiveis: true,
         especialidade: true,
         registroProfissional: true,
+        abordagemTeorica: true,
         googleSyncAtivo: true,
       },
     });
@@ -91,6 +92,16 @@ const especialidadesValidas = z.enum([
   "outro",
 ]);
 
+const abordagensValidas = z.enum([
+  "psicanalise",
+  "tcc",
+  "humanista",
+  "gestalt",
+  "sistemica",
+  "transpessoal",
+  "integrativa",
+]);
+
 const esquemaAtualizacao = z.object({
   nome: z.string().min(3).optional(),
   crp: z.string().regex(/^\d{2}\/\d{5,6}$/).optional(),
@@ -100,6 +111,7 @@ const esquemaAtualizacao = z.object({
   onboardingFeito: z.boolean().optional(),
   especialidade: especialidadesValidas.optional(),
   registroProfissional: z.string().optional(),
+  abordagemTeorica: abordagensValidas.optional().nullable(),
   horariosDisponiveis: z
     .object({
       dias: z.array(z.string()),
@@ -138,6 +150,7 @@ export async function PATCH(requisicao: NextRequest) {
         ...(d.onboardingFeito !== undefined && { onboardingFeito: d.onboardingFeito }),
         ...(d.especialidade !== undefined && { especialidade: d.especialidade }),
         ...(d.registroProfissional !== undefined && { registroProfissional: d.registroProfissional }),
+        ...(d.abordagemTeorica !== undefined && { abordagemTeorica: d.abordagemTeorica }),
         ...(d.horariosDisponiveis !== undefined && {
           horariosDisponiveis: d.horariosDisponiveis,
         }),
@@ -151,6 +164,7 @@ export async function PATCH(requisicao: NextRequest) {
         duracaoPadraoMin: true,
         especialidade: true,
         registroProfissional: true,
+        abordagemTeorica: true,
       },
     });
 

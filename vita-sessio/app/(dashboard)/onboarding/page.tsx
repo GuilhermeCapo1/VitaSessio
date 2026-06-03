@@ -30,6 +30,16 @@ const ESPECIALIDADES = [
   { valor: "outro", rotulo: "Outro", registro: "Registro" },
 ] as const;
 
+const ABORDAGENS = [
+  { valor: "psicanalise",   rotulo: "Psicanálise / Psicodinâmica" },
+  { valor: "tcc",           rotulo: "Cognitivo-Comportamental (TCC)" },
+  { valor: "humanista",     rotulo: "Humanista / Centrada na Pessoa" },
+  { valor: "gestalt",       rotulo: "Gestalt" },
+  { valor: "sistemica",     rotulo: "Sistêmica" },
+  { valor: "transpessoal",  rotulo: "Transpessoal" },
+  { valor: "integrativa",   rotulo: "Integrativa / Eclética" },
+] as const;
+
 type ValorEspecialidade = (typeof ESPECIALIDADES)[number]["valor"];
 
 const esquemaOnboarding = z.object({
@@ -64,6 +74,7 @@ export default function PaginaOnboarding() {
   const [erroServidor, setErroServidor] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [telefone, setTelefone] = useState("");
+  const [abordagemTeorica, setAbordagemTeorica] = useState("");
   const [diasSelecionados, setDiasSelecionados] = useState([
     "segunda",
     "terca",
@@ -114,6 +125,7 @@ export default function PaginaOnboarding() {
         duracaoPadraoMin: parseInt(dados.duracaoPadraoMin),
         onboardingFeito: true,
         ...(telefone && { telefone }),
+        ...(abordagemTeorica && { abordagemTeorica }),
         horariosDisponiveis: {
           dias: diasSelecionados,
           horarioInicio,
@@ -183,6 +195,24 @@ export default function PaginaOnboarding() {
                 </p>
               )}
             </div>
+
+            {watch("especialidade") === "psicologia" && (
+              <div className="space-y-1.5">
+                <Label className={labelClass}>Abordagem teórica</Label>
+                <select
+                  className="h-10 w-full border border-[#D4C5C0] bg-white rounded-md px-3 text-sm text-[#1E2A3A] focus:outline-none focus:border-[#C9847A] transition-colors"
+                  value={abordagemTeorica}
+                  onChange={(e) => setAbordagemTeorica(e.target.value)}
+                >
+                  <option value="">Sem abordagem específica</option>
+                  {ABORDAGENS.map((a) => (
+                    <option key={a.valor} value={a.valor}>
+                      {a.rotulo}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <Label htmlFor="telefone" className={labelClass}>

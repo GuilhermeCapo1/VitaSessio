@@ -23,6 +23,7 @@ model Profissional {
   consentimentoVersao      String?
   especialidade            String    @default("psicologia")
   registroProfissional     String?
+  abordagemTeorica         String?
   // TODO: antes do lançamento em produção, criptografar estes tokens (AES-256 ou KMS)
   googleAccessToken        String?
   googleRefreshToken       String?
@@ -92,6 +93,12 @@ model Sessao {
   lembreteWhats1hEnviado  Boolean  @default(false)
   googleEventId           String?
   googleSyncPendente      Boolean  @default(false)
+  tipoSessao              String?
+  assemblyTranscriptId    String?
+  transcricaoStatus       String?
+  sessaoIniciada          Boolean  @default(false)
+  sessaoIniciadaEm        DateTime?
+  sessaoEncerradaEm       DateTime?
   criadoEm       DateTime     @default(now())
   atualizadoEm   DateTime     @updatedAt
 
@@ -116,7 +123,8 @@ model Prontuario {
   avaliacao      String?
   plano          String?
   transcricao    String?
-  geradoPorIA    Boolean      @default(false)
+  geradoPorIA          Boolean  @default(false)
+  abordagemUtilizada   String?
   criadoEm       DateTime     @default(now())
   atualizadoEm   DateTime     @updatedAt
 

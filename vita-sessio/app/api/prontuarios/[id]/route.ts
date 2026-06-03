@@ -10,6 +10,7 @@ const esquemaAtualizacao = z.object({
   plano: z.string().optional(),
   transcricao: z.string().optional(),
   geradoPorIA: z.boolean().optional(),
+  abordagemUtilizada: z.string().optional().nullable(),
 });
 
 type Params = { params: Promise<{ id: string }> };
@@ -72,7 +73,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       );
     }
 
-    const { dados, avaliacao, plano, transcricao, geradoPorIA } = resultado.data;
+    const { dados, avaliacao, plano, transcricao, geradoPorIA, abordagemUtilizada } = resultado.data;
 
     const prontuario = await prisma.prontuario.update({
       where: { id },
@@ -82,6 +83,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         ...(plano !== undefined && { plano }),
         ...(transcricao !== undefined && { transcricao }),
         ...(geradoPorIA !== undefined && { geradoPorIA }),
+        ...(abordagemUtilizada !== undefined && { abordagemUtilizada }),
       },
     });
 

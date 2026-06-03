@@ -12,6 +12,16 @@ type Props = {
   onFechar: () => void;
 };
 
+const ABORDAGENS = [
+  { valor: "psicanalise",   rotulo: "Psicanálise / Psicodinâmica" },
+  { valor: "tcc",           rotulo: "Cognitivo-Comportamental (TCC)" },
+  { valor: "humanista",     rotulo: "Humanista / Centrada na Pessoa" },
+  { valor: "gestalt",       rotulo: "Gestalt" },
+  { valor: "sistemica",     rotulo: "Sistêmica" },
+  { valor: "transpessoal",  rotulo: "Transpessoal" },
+  { valor: "integrativa",   rotulo: "Integrativa / Eclética" },
+] as const;
+
 function AutoTextarea({
   id,
   label,
@@ -64,6 +74,8 @@ export function ModalProntuario({ aberto, sessaoId, pacienteNome, dataHora, onFe
   const [plano, setPlano] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [feedback, setFeedback] = useState<"sucesso" | "erro" | null>(null);
+  const [especialidade, setEspecialidade] = useState("psicologia");
+  const [abordagemSelecionada, setAbordagemSelecionada] = useState("");
 
   useEffect(() => {
     if (!aberto || !sessaoId) return;
@@ -77,9 +89,19 @@ export function ModalProntuario({ aberto, sessaoId, pacienteNome, dataHora, onFe
     async function carregarExistente() {
       const headers = await obterHeadersAuth();
 
-      const resp = await fetch(`/api/prontuarios?sessaoId=${sessaoId}`, { headers });
-      if (resp.ok) {
-        const p = await resp.json();
+      const [respProntuario, respProfissional] = await Promise.all([
+        fetch(`/api/prontuarios?sessaoId=${sessaoId}`, { headers }),
+        fetch("/api/profissionais/eu", { headers }),
+      ]);
+
+      if (respProfissional.ok) {
+        const prof = await respProfissional.json();
+        setEspecialidade(prof.especialidade ?? "psicologia");
+        setAbordagemSelecionada(prof.abordagemTeorica ?? "");
+      }
+
+      if (respProntuario.ok) {
+        const p = await respProntuario.json();
         setProntuarioId(p.id);
         setDados(p.dados ?? "");
         setAvaliacao(p.avaliacao ?? "");
@@ -187,6 +209,30 @@ export function ModalProntuario({ aberto, sessaoId, pacienteNome, dataHora, onFe
             onChange={setPlano}
             placeholder="Tarefas para o paciente, temas para próxima sessão, encaminhamentos..."
           />
+
+          {/* Seletor de abordagem — apenas para psicologia */}
+          {especialidade === "psicologia" && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-[#1E2A3A]/60 block">
+                Abordagem teórica para esta geração
+              </label>
+              <select
+                value={abordagemSelecionada}
+                onChange={(e) => setAbordagemSelecionada(e.target.value)}
+                className="h-9 w-full border border-[#D4C5C0] bg-white rounded-md px-3 text-sm text-[#1E2A3A] focus:outline-none focus:border-[#C9847A] transition-colors"
+              >
+                <option value="">Sem abordagem específica</option>
+                {ABORDAGENS.map((a) => (
+                  <option key={a.valor} value={a.valor}>
+                    {a.rotulo}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-[#1E2A3A]/40">
+                Padrão: abordagem do seu perfil. Altere apenas se quiser usar outra para este paciente.
+              </p>
+            </div>
+          )}
 
           {/* Ações */}
           <div className="flex items-center gap-3 pt-1">

@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { obterHeadersAuth } from "@/lib/auth-client";
 import { Gravador } from "@/components/ia/Gravador";
-import { selecionarRotulosCampos } from "@/lib/templates-prontuario";
+import { selecionarRotulosCampos, labelAbordagem } from "@/lib/templates-prontuario";
 
 type Sessao = {
   dataHora: string;
@@ -31,6 +31,7 @@ type Prontuario = {
   plano: string | null;
   transcricao: string | null;
   geradoPorIA: boolean;
+  abordagemUtilizada: string | null;
 };
 
 function AutoTextarea({
@@ -84,6 +85,9 @@ export default function PaginaProntuario() {
 
   const [sessao, setSessao] = useState<Sessao | null>(null);
   const [especialidade, setEspecialidade] = useState("psicologia");
+  const [abordagemPerfil, setAbordagemPerfil] = useState("");
+  const [abordagemSelecionada, setAbordagemSelecionada] = useState("");
+  const [abordagemUtilizada, setAbordagemUtilizada] = useState<string | null>(null);
   const [prontuarioId, setProntuarioId] = useState<string | null>(null);
   const [dados, setDados] = useState("");
   const [avaliacao, setAvaliacao] = useState("");
@@ -115,6 +119,8 @@ export default function PaginaProntuario() {
       if (respProfissional.ok) {
         const prof = await respProfissional.json();
         setEspecialidade(prof.especialidade ?? "psicologia");
+        setAbordagemPerfil(prof.abordagemTeorica ?? "");
+        setAbordagemSelecionada(prof.abordagemTeorica ?? "");
       }
 
       if (respProntuario.ok) {
@@ -125,6 +131,8 @@ export default function PaginaProntuario() {
         setPlano(p.plano ?? "");
         setTranscricao(p.transcricao ?? "");
         setGeradoPorIA(p.geradoPorIA);
+        setAbordagemUtilizada(p.abordagemUtilizada ?? null);
+        if (p.abordagemUtilizada) setAbordagemSelecionada(p.abordagemUtilizada);
       }
 
       setCarregando(false);
@@ -148,7 +156,11 @@ export default function PaginaProntuario() {
       const resp = await fetch("/api/resumir", {
         method: "POST",
         headers: { ...headers, "Content-Type": "application/json" },
-        body: JSON.stringify({ transcricao }),
+        body: JSON.stringify({
+          transcricao,
+          sessaoId,
+          abordagem: abordagemSelecionada || undefined,
+        }),
       });
 
       if (!resp.ok) {
@@ -161,6 +173,7 @@ export default function PaginaProntuario() {
       setAvaliacao(dap.avaliacao ?? "");
       setPlano(dap.plano ?? "");
       setGeradoPorIA(true);
+      if (dap.abordagemUtilizada) setAbordagemUtilizada(dap.abordagemUtilizada);
     } catch (e) {
       setErroIA(e instanceof Error ? e.message : "Erro ao gerar com IA");
     } finally {
@@ -256,6 +269,11 @@ export default function PaginaProntuario() {
             </p>
           </div>
         )}
+        {abordagemUtilizada && (
+          <span className="inline-block mt-3 text-xs px-2.5 py-1 rounded-full bg-[#1E2A3A]/8 text-[#1E2A3A]/55 border border-[#D4C5C0]/60">
+            Gerado com abordagem: {labelAbordagem(abordagemUtilizada)}
+          </span>
+        )}
       </div>
 
       <div className="space-y-6">
@@ -265,6 +283,34 @@ export default function PaginaProntuario() {
           prontuarioId={prontuarioId}
           onTranscricao={aoTranscricaoConcluida}
         />
+
+        {/* Seletor de abordagem — apenas psicologia */}
+        {especialidade === "psicologia" && (
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-[#1E2A3A]/55 block">
+              Abordagem teórica para esta geração
+            </label>
+            <select
+              value={abordagemSelecionada}
+              onChange={(e) => setAbordagemSelecionada(e.target.value)}
+              className="h-9 w-full border border-[#D4C5C0] bg-white rounded-md px-3 text-sm text-[#1E2A3A] focus:outline-none focus:border-[#C9847A] transition-colors"
+            >
+              <option value="">Sem abordagem específica</option>
+              <option value="psicanalise">Psicanálise / Psicodinâmica</option>
+              <option value="tcc">Cognitivo-Comportamental (TCC)</option>
+              <option value="humanista">Humanista / Centrada na Pessoa</option>
+              <option value="gestalt">Gestalt</option>
+              <option value="sistemica">Sistêmica</option>
+              <option value="transpessoal">Transpessoal</option>
+              <option value="integrativa">Integrativa / Eclética</option>
+            </select>
+            {abordagemPerfil && (
+              <p className="text-xs text-[#1E2A3A]/40">
+                Padrão do seu perfil: {labelAbordagem(abordagemPerfil)}. Altere apenas se quiser usar outra para este paciente.
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Botão Gerar com IA (visível quando há transcrição) */}
         {transcricao.trim() && (

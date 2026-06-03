@@ -75,6 +75,8 @@ function ConteudoConfiguracoes() {
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [carregandoAudit, setCarregandoAudit] = useState(false);
 
+  const [especialidadeProfissional, setEspecialidadeProfissional] = useState("psicologia");
+  const [abordagemTeorica, setAbordagemTeorica] = useState("");
   const [googleConectado, setGoogleConectado] = useState(false);
   const [desconectandoGoogle, setDesconectandoGoogle] = useState(false);
   const [feedbackGoogle, setFeedbackGoogle] = useState<"conectado" | "erro" | null>(null);
@@ -118,6 +120,8 @@ function ConteudoConfiguracoes() {
           setHorarioFim(prof.horariosDisponiveis.horarioFim ?? "18:00");
           setDiasAtendimento(prof.horariosDisponiveis.dias ?? ["Seg", "Ter", "Qua", "Qui", "Sex"]);
         }
+        setEspecialidadeProfissional(prof.especialidade ?? "psicologia");
+        setAbordagemTeorica(prof.abordagemTeorica ?? "");
         setGoogleConectado(prof.googleSyncAtivo ?? false);
         if (prof.googleSyncAtivo) carregarSessoesPendentes();
       }
@@ -244,6 +248,7 @@ function ConteudoConfiguracoes() {
         telefone: dados.telefone || undefined,
         valorSessaoPadrao: parseFloat(dados.valorSessaoPadrao),
         duracaoPadraoMin: parseInt(dados.duracaoPadraoMin),
+        ...(abordagemTeorica ? { abordagemTeorica } : { abordagemTeorica: null }),
         horariosDisponiveis: {
           horarioInicio,
           horarioFim,
@@ -398,6 +403,29 @@ function ConteudoConfiguracoes() {
                 </p>
               )}
             </div>
+
+            {especialidadeProfissional === "psicologia" && (
+              <div className="space-y-1.5">
+                <label className={labelClass}>Abordagem teórica</label>
+                <select
+                  value={abordagemTeorica}
+                  onChange={(e) => setAbordagemTeorica(e.target.value)}
+                  className={selectClass}
+                >
+                  <option value="">Sem abordagem específica</option>
+                  <option value="psicanalise">Psicanálise / Psicodinâmica</option>
+                  <option value="tcc">Cognitivo-Comportamental (TCC)</option>
+                  <option value="humanista">Humanista / Centrada na Pessoa</option>
+                  <option value="gestalt">Gestalt</option>
+                  <option value="sistemica">Sistêmica</option>
+                  <option value="transpessoal">Transpessoal</option>
+                  <option value="integrativa">Integrativa / Eclética</option>
+                </select>
+                <p className="text-xs text-[#1E2A3A]/45">
+                  Usada por padrão na geração de prontuários com IA.
+                </p>
+              </div>
+            )}
           </div>
         </section>
 
