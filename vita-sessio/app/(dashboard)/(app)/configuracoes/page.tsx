@@ -149,13 +149,10 @@ function ConteudoConfiguracoes() {
 
   async function conectarGoogle() {
     const headers = await obterHeadersAuth();
-    // Redireciona para OAuth — a URL vem do servidor para manter segredo do client_id no server
-    const resp = await fetch("/api/auth/google", { headers, redirect: "manual" });
-    if (resp.type === "opaqueredirect" || resp.status === 0 || resp.redirected) {
-      window.location.href = resp.url || "/api/auth/google";
-    } else {
-      window.location.href = "/api/auth/google";
-    }
+    const resp = await fetch("/api/auth/google", { headers });
+    if (!resp.ok) return;
+    const { url } = await resp.json() as { url: string };
+    window.location.href = url;
   }
 
   async function desconectarGoogle() {

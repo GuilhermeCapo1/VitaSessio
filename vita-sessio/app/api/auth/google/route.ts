@@ -27,6 +27,6 @@ export async function GET(req: NextRequest) {
     state: profissionalId,
   });
 
-  const urlGoogle = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
-  return NextResponse.redirect(urlGoogle);
+  const url = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+  return NextResponse.json({ url });
 }
