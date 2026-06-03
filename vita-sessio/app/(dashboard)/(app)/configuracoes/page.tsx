@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { AlertCircle, Check, Download, History, Trash2, X } from "lucide-react";
+import { AlertCircle, Calendar, Check, Download, History, Link2, Link2Off, Trash2, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { obterHeadersAuth } from "@/lib/auth-client";
+import type { SessaoPendenteSync } from "@/app/api/sessoes/pendentes-sync/route";
 
 const DIAS_SEMANA = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 
@@ -48,7 +50,10 @@ type AuditLog = {
   criadoEm: string;
 };
 
-export default function PaginaConfiguracoes() {
+function ConteudoConfiguracoes() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
   const [erroServidor, setErroServidor] = useState<string | null>(null);
   const [sucesso, setSucesso] = useState(false);
   const [carregando, setCarregando] = useState(false);
@@ -63,6 +68,13 @@ export default function PaginaConfiguracoes() {
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [carregandoAudit, setCarregandoAudit] = useState(false);
 
+  const [googleConectado, setGoogleConectado] = useState(false);
+  const [desconectandoGoogle, setDesconectandoGoogle] = useState(false);
+  const [feedbackGoogle, setFeedbackGoogle] = useState<"conectado" | "erro" | null>(null);
+  const [sessoesPendentes, setSessoesPendentes] = useState<SessaoPendenteSync[]>([]);
+  const [carregandoPendentes, setCarregandoPendentes] = useState(false);
+  const [aplicandoSync, setAplicandoSync] = useState<string | null>(null);
+
   const {
     register,
     handleSubmit,
@@ -72,6 +84,14 @@ export default function PaginaConfiguracoes() {
   } = useForm<DadosConfig>({
     resolver: zodResolver(esquemaConfig),
   });
+
+  const carregarSessoesPendentes = useCallback(async () => {
+    setCarregandoPendentes(true);
+    const headers = await obterHeadersAuth();
+    const resp = await fetch("/api/sessoes/pendentes-sync", { headers });
+    if (resp.ok) setSessoesPendentes(await resp.json());
+    setCarregandoPendentes(false);
+  }, []);
 
   useEffect(() => {
     async function carregarDados() {
@@ -91,10 +111,28 @@ export default function PaginaConfiguracoes() {
           setHorarioFim(prof.horariosDisponiveis.horarioFim ?? "18:00");
           setDiasAtendimento(prof.horariosDisponiveis.dias ?? ["Seg", "Ter", "Qua", "Qui", "Sex"]);
         }
+        setGoogleConectado(prof.googleSyncAtivo ?? false);
+        if (prof.googleSyncAtivo) carregarSessoesPendentes();
       }
     }
     carregarDados();
-  }, [reset]);
+  }, [reset, carregarSessoesPendentes]);
+
+  // Tratar retorno do OAuth do Google
+  useEffect(() => {
+    const google = searchParams.get("google");
+    if (google === "conectado") {
+      setGoogleConectado(true);
+      setFeedbackGoogle("conectado");
+      carregarSessoesPendentes();
+      router.replace("/configuracoes");
+      setTimeout(() => setFeedbackGoogle(null), 4000);
+    } else if (google === "erro") {
+      setFeedbackGoogle("erro");
+      router.replace("/configuracoes");
+      setTimeout(() => setFeedbackGoogle(null), 4000);
+    }
+  }, [searchParams, router, carregarSessoesPendentes]);
 
   async function exportarDados() {
     const headers = await obterHeadersAuth();
@@ -107,6 +145,50 @@ export default function PaginaConfiguracoes() {
     a.download = `vitasessio-dados-${new Date().toISOString().split("T")[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  async function conectarGoogle() {
+    const headers = await obterHeadersAuth();
+    // Redireciona para OAuth — a URL vem do servidor para manter segredo do client_id no server
+    const resp = await fetch("/api/auth/google", { headers, redirect: "manual" });
+    if (resp.type === "opaqueredirect" || resp.status === 0 || resp.redirected) {
+      window.location.href = resp.url || "/api/auth/google";
+    } else {
+      window.location.href = "/api/auth/google";
+    }
+  }
+
+  async function desconectarGoogle() {
+    setDesconectandoGoogle(true);
+    const headers = await obterHeadersAuth();
+    await fetch("/api/auth/google/disconnect", { method: "POST", headers });
+    setGoogleConectado(false);
+    setSessoesPendentes([]);
+    setDesconectandoGoogle(false);
+  }
+
+  async function aoAplicarSync(sessaoId: string, novaDataHora: string) {
+    setAplicandoSync(sessaoId);
+    const headers = await obterHeadersAuth();
+    await fetch("/api/sessoes/pendentes-sync", {
+      method: "PATCH",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ sessaoId, acao: "aplicar", novaDataHora }),
+    });
+    setSessoesPendentes((prev) => prev.filter((s) => s.id !== sessaoId));
+    setAplicandoSync(null);
+  }
+
+  async function aoIgnorarSync(sessaoId: string) {
+    setAplicandoSync(sessaoId);
+    const headers = await obterHeadersAuth();
+    await fetch("/api/sessoes/pendentes-sync", {
+      method: "PATCH",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ sessaoId, acao: "ignorar" }),
+    });
+    setSessoesPendentes((prev) => prev.filter((s) => s.id !== sessaoId));
+    setAplicandoSync(null);
   }
 
   async function abrirHistoricoAcessos() {
@@ -396,6 +478,138 @@ export default function PaginaConfiguracoes() {
         </button>
       </form>
 
+      {/* Google Calendar */}
+      <section className="mt-12 max-w-2xl">
+        <h2 className="text-sm font-semibold text-[#1E2A3A] mb-4 pb-2 border-b border-[#D4C5C0]">
+          Google Calendar
+        </h2>
+        <p className="text-xs text-[#1E2A3A]/45 mb-4">
+          Sincronize automaticamente suas sessões com o Google Calendar. Ao conectar, novas sessões serão criadas como eventos na sua agenda do Google.
+        </p>
+
+        <div className="flex items-center gap-3 mb-4">
+          <span
+            className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full ${
+              googleConectado
+                ? "bg-[#E8F5F0] text-[#2E7D5E]"
+                : "bg-[#F5F5F5] text-[#1E2A3A]/50"
+            }`}
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                googleConectado ? "bg-[#2E7D5E]" : "bg-[#1E2A3A]/30"
+              }`}
+            />
+            {googleConectado ? "Conectado" : "Desconectado"}
+          </span>
+
+          {feedbackGoogle === "conectado" && (
+            <span className="text-xs text-[#2E7D5E] flex items-center gap-1">
+              <Check size={12} />
+              Google Calendar conectado com sucesso
+            </span>
+          )}
+          {feedbackGoogle === "erro" && (
+            <span className="text-xs text-[#C0392B] flex items-center gap-1">
+              <AlertCircle size={12} />
+              Falha ao conectar. Tente novamente.
+            </span>
+          )}
+        </div>
+
+        {!googleConectado ? (
+          <button
+            type="button"
+            onClick={conectarGoogle}
+            className="flex items-center gap-2 px-4 py-2.5 border border-[#D4C5C0] rounded-md text-sm text-[#1E2A3A] hover:border-[#C9847A] transition-colors"
+          >
+            <Calendar size={15} />
+            Conectar Google Calendar
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={desconectarGoogle}
+            disabled={desconectandoGoogle}
+            className="flex items-center gap-2 px-4 py-2.5 border border-red-200 rounded-md text-sm text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
+          >
+            <Link2Off size={15} />
+            {desconectandoGoogle ? "Desconectando..." : "Desconectar"}
+          </button>
+        )}
+      </section>
+
+      {/* Alterações pendentes do Google Calendar */}
+      {googleConectado && (
+        <section className="mt-8 max-w-2xl">
+          <h2 className="text-sm font-semibold text-[#1E2A3A] mb-3 pb-2 border-b border-[#D4C5C0]">
+            Alterações pendentes do Google Calendar
+          </h2>
+
+          {carregandoPendentes ? (
+            <p className="text-xs text-[#1E2A3A]/40">Verificando...</p>
+          ) : sessoesPendentes.length === 0 ? (
+            <p className="text-xs text-[#1E2A3A]/40 flex items-center gap-1.5">
+              <Link2 size={13} />
+              Nenhuma alteração pendente
+            </p>
+          ) : (
+            <div className="space-y-3">
+              <p className="text-xs text-[#1E2A3A]/50">
+                As sessões abaixo foram modificadas no Google Calendar. Revise e decida o que fazer.
+              </p>
+              {sessoesPendentes.map((sessao) => (
+                <div
+                  key={sessao.id}
+                  className="border border-[#D4C5C0]/60 rounded-md p-4 bg-[#FDF5F4]/50"
+                >
+                  <p className="text-sm font-medium text-[#1E2A3A] mb-1">
+                    {sessao.paciente.nome}
+                  </p>
+                  <div className="text-xs text-[#1E2A3A]/60 space-y-0.5 mb-3">
+                    <p>
+                      <span className="text-[#1E2A3A]/40">VitaSessio: </span>
+                      {new Date(sessao.dataHoraVitaSessio).toLocaleString("pt-BR", {
+                        timeZone: "America/Sao_Paulo",
+                      })}
+                    </p>
+                    <p>
+                      <span className="text-[#1E2A3A]/40">Google Calendar: </span>
+                      {sessao.dataHoraGoogle
+                        ? new Date(sessao.dataHoraGoogle).toLocaleString("pt-BR", {
+                            timeZone: "America/Sao_Paulo",
+                          })
+                        : "Evento não encontrado"}
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        sessao.dataHoraGoogle &&
+                        aoAplicarSync(sessao.id, sessao.dataHoraGoogle)
+                      }
+                      disabled={!sessao.dataHoraGoogle || aplicandoSync === sessao.id}
+                      className="px-3 py-1.5 bg-[#C9847A] hover:bg-[#B5706A] text-white rounded-md text-xs font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none"
+                    >
+                      Aplicar alteração
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => aoIgnorarSync(sessao.id)}
+                      disabled={aplicandoSync === sessao.id}
+                      className="px-3 py-1.5 border border-[#D4C5C0] text-[#1E2A3A]/60 rounded-md text-xs hover:text-[#1E2A3A] transition-colors disabled:opacity-50"
+                    >
+                      Ignorar
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       <section className="mt-12 max-w-2xl">
         <h2 className="text-sm font-semibold text-[#1E2A3A] mb-4 pb-2 border-b border-[#D4C5C0]">
           Privacidade e dados (LGPD)
@@ -522,5 +736,13 @@ export default function PaginaConfiguracoes() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function PaginaConfiguracoes() {
+  return (
+    <Suspense fallback={<div className="px-8 py-10 text-sm text-[#1E2A3A]/30">Carregando...</div>}>
+      <ConteudoConfiguracoes />
+    </Suspense>
   );
 }

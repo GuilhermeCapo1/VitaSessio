@@ -23,6 +23,12 @@ model Profissional {
   consentimentoVersao      String?
   especialidade            String    @default("psicologia")
   registroProfissional     String?
+  // TODO: antes do lançamento em produção, criptografar estes tokens (AES-256 ou KMS)
+  googleAccessToken        String?
+  googleRefreshToken       String?
+  googleTokenExpiry        DateTime?
+  googleCalendarId         String?   @default("primary")
+  googleSyncAtivo          Boolean   @default(false)
   criadoEm                 DateTime  @default(now())
   atualizadoEm             DateTime  @updatedAt
 
@@ -77,9 +83,13 @@ model Sessao {
   status         String       @default("agendada")
   arquivado      Boolean      @default(false)
   audioUrl       String?
-  recorrencia        String?
-  recorrenciaGrupoId String?
-  lembretEnviado     Boolean  @default(false)
+  recorrencia             String?
+  recorrenciaGrupoId      String?
+  lembretEnviado          Boolean  @default(false)
+  lembreteWhats24hEnviado Boolean  @default(false)
+  lembreteWhats1hEnviado  Boolean  @default(false)
+  googleEventId           String?
+  googleSyncPendente      Boolean  @default(false)
   criadoEm       DateTime     @default(now())
   atualizadoEm   DateTime     @updatedAt
 

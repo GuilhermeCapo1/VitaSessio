@@ -3,6 +3,12 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { obterProfissionalId } from "@/lib/auth-api";
 import { enviarEmailConfirmacaoSessao } from "@/lib/resend";
+import { enviarMensagemWhatsApp } from "@/lib/zapi";
+import { mensagemConfirmacaoAgendamento } from "@/lib/templates-whatsapp";
+import {
+  criarEventoCalendario,
+  renovarAccessToken,
+} from "@/lib/google-calendar";
 
 const esquemaNovaSessao = z.object({
   pacienteId: z.string().uuid("ID do paciente inválido"),
@@ -65,6 +71,45 @@ function gerarDatasRecorrencia(
     datas.push(d);
   }
   return datas;
+}
+
+async function sincronizarComGoogle(
+  profissionalId: string,
+  sessaoId: string,
+  dadosSessao: {
+    dataHora: Date;
+    duracaoMin: number;
+    pacienteNome: string;
+    especialidade: string;
+    googleCalendarId: string;
+    googleAccessToken: string;
+    googleTokenExpiry: Date | null;
+  }
+): Promise<void> {
+  let tokenAtivo = dadosSessao.googleAccessToken;
+
+  if (
+    !dadosSessao.googleTokenExpiry ||
+    dadosSessao.googleTokenExpiry <= new Date()
+  ) {
+    tokenAtivo = await renovarAccessToken(profissionalId);
+  }
+
+  const googleEventId = await criarEventoCalendario(
+    tokenAtivo,
+    dadosSessao.googleCalendarId,
+    {
+      dataHora: dadosSessao.dataHora,
+      duracaoMin: dadosSessao.duracaoMin,
+      pacienteNome: dadosSessao.pacienteNome,
+      especialidade: dadosSessao.especialidade,
+    }
+  );
+
+  await prisma.sessao.update({
+    where: { id: sessaoId },
+    data: { googleEventId },
+  });
 }
 
 export async function GET(req: NextRequest) {
@@ -166,7 +211,7 @@ export async function POST(req: NextRequest) {
 
     const paciente = await prisma.paciente.findFirst({
       where: { id: pacienteId, profissionalId, arquivado: false },
-      select: { id: true, nome: true, email: true },
+      select: { id: true, nome: true, email: true, telefone: true },
     });
     if (!paciente) {
       return NextResponse.json(
@@ -174,6 +219,19 @@ export async function POST(req: NextRequest) {
         { status: 404 }
       );
     }
+
+    const profissional = await prisma.profissional.findUnique({
+      where: { id: profissionalId },
+      select: {
+        nome: true,
+        especialidade: true,
+        googleSyncAtivo: true,
+        googleAccessToken: true,
+        googleRefreshToken: true,
+        googleTokenExpiry: true,
+        googleCalendarId: true,
+      },
+    });
 
     // Sessão simples (sem recorrência)
     if (!recorrencia) {
@@ -209,9 +267,36 @@ export async function POST(req: NextRequest) {
           nomePsicologa: sessao.profissional.nome,
           dataHora: sessao.dataHora,
           duracaoMin: sessao.duracaoMin,
-        }).catch(() => {
-          // Falha no email não cancela o agendamento
-        });
+        }).catch(() => {});
+      }
+
+      if (paciente.telefone && profissional) {
+        enviarMensagemWhatsApp(
+          paciente.telefone,
+          mensagemConfirmacaoAgendamento({
+            nomePaciente: paciente.nome,
+            nomeProfissional: profissional.nome,
+            especialidade: profissional.especialidade,
+            dataHora: novaDataHora,
+            duracaoMin,
+          })
+        ).catch(() => {});
+      }
+
+      if (
+        profissional?.googleSyncAtivo &&
+        profissional.googleAccessToken &&
+        profissional.googleCalendarId
+      ) {
+        sincronizarComGoogle(profissionalId, sessao.id, {
+          dataHora: novaDataHora,
+          duracaoMin,
+          pacienteNome: paciente.nome,
+          especialidade: profissional.especialidade,
+          googleCalendarId: profissional.googleCalendarId,
+          googleAccessToken: profissional.googleAccessToken,
+          googleTokenExpiry: profissional.googleTokenExpiry,
+        }).catch((e) => console.error("[GOOGLE_CALENDAR] Erro ao criar evento:", e));
       }
 
       return NextResponse.json(sessao, { status: 201 });
@@ -223,7 +308,6 @@ export async function POST(req: NextRequest) {
     const baseDataHora = new Date(dataHora);
     const datas = gerarDatasRecorrencia(baseDataHora, recorrencia, quantidade);
 
-    // Verificar conflitos para cada data (leituras antes de qualquer escrita)
     const datasLimpas: Date[] = [];
     const datasIgnoradas: string[] = [];
 
@@ -246,7 +330,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Criar todas as sessões limpas em transação atômica
     const sessoesCriadas = await prisma.$transaction(
       datasLimpas.map((data) =>
         prisma.sessao.create({
@@ -264,20 +347,49 @@ export async function POST(req: NextRequest) {
       )
     );
 
-    // Enviar email de confirmação apenas para a primeira sessão
-    if (paciente.email && sessoesCriadas.length > 0) {
-      const profissional = await prisma.profissional.findUnique({
-        where: { id: profissionalId },
-        select: { nome: true },
-      });
-      if (profissional) {
-        enviarEmailConfirmacaoSessao({
-          emailPaciente: paciente.email,
-          nomePaciente: paciente.nome,
-          nomePsicologa: profissional.nome,
-          dataHora: sessoesCriadas[0].dataHora,
-          duracaoMin: sessoesCriadas[0].duracaoMin,
-        }).catch(() => {});
+    // Email apenas para a primeira sessão
+    if (paciente.email && sessoesCriadas.length > 0 && profissional) {
+      enviarEmailConfirmacaoSessao({
+        emailPaciente: paciente.email,
+        nomePaciente: paciente.nome,
+        nomePsicologa: profissional.nome,
+        dataHora: sessoesCriadas[0].dataHora,
+        duracaoMin: sessoesCriadas[0].duracaoMin,
+      }).catch(() => {});
+    }
+
+    // WhatsApp para cada sessão criada
+    if (paciente.telefone && profissional) {
+      for (const sessao of sessoesCriadas) {
+        enviarMensagemWhatsApp(
+          paciente.telefone,
+          mensagemConfirmacaoAgendamento({
+            nomePaciente: paciente.nome,
+            nomeProfissional: profissional.nome,
+            especialidade: profissional.especialidade,
+            dataHora: sessao.dataHora,
+            duracaoMin,
+          })
+        ).catch(() => {});
+      }
+    }
+
+    // Google Calendar para cada sessão criada
+    if (
+      profissional?.googleSyncAtivo &&
+      profissional.googleAccessToken &&
+      profissional.googleCalendarId
+    ) {
+      for (const sessao of sessoesCriadas) {
+        sincronizarComGoogle(profissionalId, sessao.id, {
+          dataHora: sessao.dataHora,
+          duracaoMin,
+          pacienteNome: paciente.nome,
+          especialidade: profissional.especialidade,
+          googleCalendarId: profissional.googleCalendarId,
+          googleAccessToken: profissional.googleAccessToken,
+          googleTokenExpiry: profissional.googleTokenExpiry,
+        }).catch((e) => console.error("[GOOGLE_CALENDAR] Erro ao criar evento recorrente:", e));
       }
     }
 

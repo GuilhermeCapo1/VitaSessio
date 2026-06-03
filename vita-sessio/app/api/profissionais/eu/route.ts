@@ -62,6 +62,7 @@ export async function GET(req: NextRequest) {
         horariosDisponiveis: true,
         especialidade: true,
         registroProfissional: true,
+        googleSyncAtivo: true,
       },
     });
 

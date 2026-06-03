@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { obterProfissionalId } from "@/lib/auth-api";
+import {
+  atualizarEventoCalendario,
+  deletarEventoCalendario,
+  renovarAccessToken,
+} from "@/lib/google-calendar";
 
 const esquemaEdicao = z.object({
   status: z.enum(["agendada", "realizada", "cancelada", "falta"]).optional(),
@@ -44,7 +49,13 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
     const existente = await prisma.sessao.findFirst({
       where: { id, profissionalId, arquivado: false },
-      select: { id: true, dataHora: true, duracaoMin: true },
+      select: {
+        id: true,
+        dataHora: true,
+        duracaoMin: true,
+        googleEventId: true,
+        paciente: { select: { nome: true } },
+      },
     });
     if (!existente) {
       return NextResponse.json({ erro: "Sessão não encontrada" }, { status: 404 });
@@ -71,7 +82,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       }
     }
 
-    // Verificar conflito se horário ou duração foi alterado
     if (dataHora !== undefined || duracaoMin !== undefined) {
       const novaDataHora = dataHora ? new Date(dataHora) : existente.dataHora;
       const novaDuracao = duracaoMin ?? existente.duracaoMin;
@@ -116,6 +126,47 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       },
     });
 
+    // Sincronização com Google Calendar (fire-and-forget)
+    if (existente.googleEventId) {
+      const profissional = await prisma.profissional.findUnique({
+        where: { id: profissionalId },
+        select: {
+          googleSyncAtivo: true,
+          googleAccessToken: true,
+          googleTokenExpiry: true,
+          googleCalendarId: true,
+        },
+      });
+
+      if (profissional?.googleSyncAtivo && profissional.googleAccessToken && profissional.googleCalendarId) {
+        const calendarId = profissional.googleCalendarId;
+        const eventId = existente.googleEventId;
+
+        (async () => {
+          try {
+            let token = profissional.googleAccessToken!;
+            if (!profissional.googleTokenExpiry || profissional.googleTokenExpiry <= new Date()) {
+              token = await renovarAccessToken(profissionalId);
+            }
+
+            if (status === "cancelada") {
+              await deletarEventoCalendario(token, calendarId, eventId);
+            } else {
+              const novaDataHora = dataHora ? new Date(dataHora) : existente.dataHora;
+              const novaDuracao = duracaoMin ?? existente.duracaoMin;
+              await atualizarEventoCalendario(token, calendarId, eventId, {
+                dataHora: novaDataHora,
+                duracaoMin: novaDuracao,
+                pacienteNome: sessao.paciente.nome,
+              });
+            }
+          } catch (e) {
+            console.error("[GOOGLE_CALENDAR] Erro ao sincronizar sessão atualizada:", e);
+          }
+        })();
+      }
+    }
+
     return NextResponse.json(sessao);
   } catch {
     return NextResponse.json(
@@ -136,13 +187,12 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
     const existente = await prisma.sessao.findFirst({
       where: { id, profissionalId, arquivado: false },
-      select: { id: true },
+      select: { id: true, googleEventId: true },
     });
     if (!existente) {
       return NextResponse.json({ erro: "Sessão não encontrada" }, { status: 404 });
     }
 
-    // Bloquear exclusão se houver prontuário com conteúdo clínico registrado
     const prontuario = await prisma.prontuario.findUnique({
       where: { sessaoId: id },
       select: { dados: true, avaliacao: true, plano: true },
@@ -163,11 +213,40 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       );
     }
 
-    // Prontuário vazio ou inexistente — pode excluir em cascata
     await prisma.$transaction([
       prisma.prontuario.deleteMany({ where: { sessaoId: id } }),
       prisma.sessao.update({ where: { id }, data: { arquivado: true } }),
     ]);
+
+    // Remover evento do Google Calendar (fire-and-forget)
+    if (existente.googleEventId) {
+      const profissional = await prisma.profissional.findUnique({
+        where: { id: profissionalId },
+        select: {
+          googleSyncAtivo: true,
+          googleAccessToken: true,
+          googleTokenExpiry: true,
+          googleCalendarId: true,
+        },
+      });
+
+      if (profissional?.googleSyncAtivo && profissional.googleAccessToken && profissional.googleCalendarId) {
+        const calendarId = profissional.googleCalendarId;
+        const eventId = existente.googleEventId;
+
+        (async () => {
+          try {
+            let token = profissional.googleAccessToken!;
+            if (!profissional.googleTokenExpiry || profissional.googleTokenExpiry <= new Date()) {
+              token = await renovarAccessToken(profissionalId);
+            }
+            await deletarEventoCalendario(token, calendarId, eventId);
+          } catch (e) {
+            console.error("[GOOGLE_CALENDAR] Erro ao deletar evento após arquivamento:", e);
+          }
+        })();
+      }
+    }
 
     return new NextResponse(null, { status: 204 });
   } catch {
