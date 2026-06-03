@@ -14,6 +14,7 @@ export function mensagemConfirmacaoAgendamento(dados: {
   especialidade: string;
   dataHora: Date;
   duracaoMin: number;
+  telefoneProfissional: string | null;
 }): string {
   const especialidadeLabel: Record<string, string> = {
     psicologia: "psicólogo(a)",
@@ -24,6 +25,9 @@ export function mensagemConfirmacaoAgendamento(dados: {
     outro: "profissional de saúde",
   };
   const titulo = especialidadeLabel[dados.especialidade] ?? "profissional de saúde";
+  const linhaContato = dados.telefoneProfissional
+    ? `📞 Contato: ${dados.telefoneProfissional}`
+    : `Qualquer dúvida, entre em contato diretamente com ${dados.nomeProfissional.split(" ")[0]}.`;
 
   return `Olá, ${dados.nomePaciente}! 👋
 
@@ -33,7 +37,7 @@ Sua consulta foi agendada com sucesso.
 📅 Data e hora: ${formatarDataHora(dados.dataHora)}
 ⏱ Duração: ${dados.duracaoMin} minutos
 
-Qualquer dúvida, entre em contato diretamente com ${dados.nomeProfissional.split(" ")[0]}.
+${linhaContato}
 
 Até lá! 😊`;
 }
@@ -43,13 +47,18 @@ export function mensagemLembrete24h(dados: {
   nomeProfissional: string;
   dataHora: Date;
   duracaoMin: number;
+  telefoneProfissional: string | null;
 }): string {
+  const linhaContato = dados.telefoneProfissional
+    ? `📞 Contato: ${dados.telefoneProfissional}`
+    : "";
+
   return `Olá, ${dados.nomePaciente}! 🔔
 
 Lembrete: você tem uma consulta amanhã com ${dados.nomeProfissional}.
 
 📅 ${formatarDataHora(dados.dataHora)}
-⏱ Duração: ${dados.duracaoMin} minutos
+⏱ Duração: ${dados.duracaoMin} minutos${linhaContato ? `\n${linhaContato}` : ""}
 
 Até amanhã! 😊`;
 }
@@ -58,12 +67,17 @@ export function mensagemLembrete1h(dados: {
   nomePaciente: string;
   nomeProfissional: string;
   dataHora: Date;
+  telefoneProfissional: string | null;
 }): string {
+  const linhaContato = dados.telefoneProfissional
+    ? `📞 Contato: ${dados.telefoneProfissional}`
+    : "";
+
   return `Olá, ${dados.nomePaciente}! ⏰
 
 Sua consulta com ${dados.nomeProfissional} começa em aproximadamente 1 hora.
 
-📅 ${formatarDataHora(dados.dataHora)}
+📅 ${formatarDataHora(dados.dataHora)}${linhaContato ? `\n${linhaContato}` : ""}
 
 Até já! 😊`;
 }

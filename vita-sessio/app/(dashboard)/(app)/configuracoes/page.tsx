@@ -41,6 +41,13 @@ function aplicarMascaraCRP(valor: string): string {
   return `${apenasNumeros.slice(0, 2)}/${apenasNumeros.slice(2, 8)}`;
 }
 
+function aplicarMascaraTelefone(valor: string): string {
+  const soDigitos = valor.replace(/\D/g, "").slice(0, 11);
+  if (soDigitos.length <= 2) return soDigitos.length ? `(${soDigitos}` : "";
+  if (soDigitos.length <= 7) return `(${soDigitos.slice(0, 2)}) ${soDigitos.slice(2)}`;
+  return `(${soDigitos.slice(0, 2)}) ${soDigitos.slice(2, 7)}-${soDigitos.slice(7)}`;
+}
+
 type AuditLog = {
   id: string;
   resourceType: string;
@@ -327,14 +334,19 @@ function ConteudoConfiguracoes() {
 
             <div className="space-y-1.5">
               <Label htmlFor="telefone" className={labelClass}>
-                Telefone (opcional)
+                WhatsApp profissional{" "}
+                <span className="normal-case font-normal text-[#1E2A3A]/40">(opcional)</span>
               </Label>
               <Input
                 id="telefone"
                 type="tel"
-                placeholder="(11) 99999-9999"
+                placeholder="(00) 00000-0000"
                 className={inputClass}
                 {...register("telefone")}
+                onChange={(e) => {
+                  const mascarado = aplicarMascaraTelefone(e.target.value);
+                  setValue("telefone", mascarado, { shouldValidate: false });
+                }}
               />
             </div>
           </div>

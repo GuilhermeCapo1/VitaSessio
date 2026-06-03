@@ -52,10 +52,18 @@ const esquemaOnboarding = z.object({
 
 type DadosOnboarding = z.infer<typeof esquemaOnboarding>;
 
+function aplicarMascaraTelefone(valor: string): string {
+  const soDigitos = valor.replace(/\D/g, "").slice(0, 11);
+  if (soDigitos.length <= 2) return soDigitos.length ? `(${soDigitos}` : "";
+  if (soDigitos.length <= 7) return `(${soDigitos.slice(0, 2)}) ${soDigitos.slice(2)}`;
+  return `(${soDigitos.slice(0, 2)}) ${soDigitos.slice(2, 7)}-${soDigitos.slice(7)}`;
+}
+
 export default function PaginaOnboarding() {
   const roteador = useRouter();
   const [erroServidor, setErroServidor] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
+  const [telefone, setTelefone] = useState("");
   const [diasSelecionados, setDiasSelecionados] = useState([
     "segunda",
     "terca",
@@ -105,6 +113,7 @@ export default function PaginaOnboarding() {
         valorSessaoPadrao: parseFloat(dados.valorSessaoPadrao),
         duracaoPadraoMin: parseInt(dados.duracaoPadraoMin),
         onboardingFeito: true,
+        ...(telefone && { telefone }),
         horariosDisponiveis: {
           dias: diasSelecionados,
           horarioInicio,
@@ -173,6 +182,21 @@ export default function PaginaOnboarding() {
                   {errors.especialidade.message}
                 </p>
               )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="telefone" className={labelClass}>
+                Seu WhatsApp profissional{" "}
+                <span className="normal-case font-normal text-[#1E2A3A]/40">(opcional)</span>
+              </Label>
+              <Input
+                id="telefone"
+                type="tel"
+                placeholder="(00) 00000-0000"
+                value={telefone}
+                onChange={(e) => setTelefone(aplicarMascaraTelefone(e.target.value))}
+                className={inputClass}
+              />
             </div>
 
             <div className="space-y-1.5">

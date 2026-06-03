@@ -224,6 +224,7 @@ export async function POST(req: NextRequest) {
       where: { id: profissionalId },
       select: {
         nome: true,
+        telefone: true,
         especialidade: true,
         googleSyncAtivo: true,
         googleAccessToken: true,
@@ -279,6 +280,7 @@ export async function POST(req: NextRequest) {
             especialidade: profissional.especialidade,
             dataHora: novaDataHora,
             duracaoMin,
+            telefoneProfissional: profissional.telefone ?? null,
           })
         ).catch(() => {});
       }
@@ -369,6 +371,7 @@ export async function POST(req: NextRequest) {
             especialidade: profissional.especialidade,
             dataHora: sessao.dataHora,
             duracaoMin,
+            telefoneProfissional: profissional.telefone ?? null,
           })
         ).catch(() => {});
       }

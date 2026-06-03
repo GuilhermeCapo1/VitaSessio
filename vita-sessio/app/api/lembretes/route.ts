@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
       },
       include: {
         paciente: { select: { nome: true, email: true } },
-        profissional: { select: { nome: true } },
+        profissional: { select: { nome: true, telefone: true } },
       },
     });
 
@@ -62,7 +62,7 @@ export async function GET(req: NextRequest) {
       },
       include: {
         paciente: { select: { nome: true, telefone: true } },
-        profissional: { select: { nome: true } },
+        profissional: { select: { nome: true, telefone: true } },
       },
     });
 
@@ -77,6 +77,7 @@ export async function GET(req: NextRequest) {
             nomeProfissional: sessao.profissional.nome,
             dataHora: sessao.dataHora,
             duracaoMin: sessao.duracaoMin,
+            telefoneProfissional: sessao.profissional.telefone ?? null,
           })
         );
         whats24hEnviados++;
@@ -100,7 +101,7 @@ export async function GET(req: NextRequest) {
       },
       include: {
         paciente: { select: { nome: true, telefone: true } },
-        profissional: { select: { nome: true } },
+        profissional: { select: { nome: true, telefone: true } },
       },
     });
 
@@ -114,6 +115,7 @@ export async function GET(req: NextRequest) {
             nomePaciente: sessao.paciente.nome,
             nomeProfissional: sessao.profissional.nome,
             dataHora: sessao.dataHora,
+            telefoneProfissional: sessao.profissional.telefone ?? null,
           })
         );
         whats1hEnviados++;
