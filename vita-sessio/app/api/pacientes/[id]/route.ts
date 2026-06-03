@@ -14,6 +14,9 @@ const esquemaEdicao = z.object({
   contatoEmergenciaTelefone: z.string().optional(),
   contatoEmergenciaRelacao: z.string().optional(),
   planoSaude: z.string().optional(),
+  modeloProntuario: z.enum(["DAP", "BIRP", "SOAP", "livre"]).optional(),
+  consentimentoGravacao: z.boolean().optional(),
+  valorSessao: z.string().refine((v) => !isNaN(parseFloat(v)) && parseFloat(v) >= 0, "Valor inválido").optional().or(z.literal("")).or(z.null()),
 });
 
 type Params = { params: Promise<{ id: string }> };
@@ -40,6 +43,10 @@ export async function GET(req: NextRequest, { params }: Params) {
         contatoEmergenciaTelefone: true,
         contatoEmergenciaRelacao: true,
         planoSaude: true,
+        valorSessao: true,
+        modeloProntuario: true,
+        consentimentoGravacao: true,
+        consentimentoGravacaoDataEm: true,
         criadoEm: true,
         atualizadoEm: true,
       },
@@ -107,6 +114,14 @@ export async function PATCH(req: NextRequest, { params }: Params) {
           contatoEmergenciaRelacao: d.contatoEmergenciaRelacao || null,
         }),
         ...(d.planoSaude !== undefined && { planoSaude: d.planoSaude || null }),
+        ...(d.modeloProntuario !== undefined && { modeloProntuario: d.modeloProntuario }),
+        ...(d.consentimentoGravacao !== undefined && {
+          consentimentoGravacao: d.consentimentoGravacao,
+          consentimentoGravacaoDataEm: d.consentimentoGravacao ? new Date() : null,
+        }),
+        ...(d.valorSessao !== undefined && {
+          valorSessao: d.valorSessao ? parseFloat(d.valorSessao) : null,
+        }),
       },
     });
 

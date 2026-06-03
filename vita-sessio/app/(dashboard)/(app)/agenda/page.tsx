@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2, AlertTriangle, Play } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2, AlertTriangle, Play, X } from "lucide-react";
 import { obterHeadersAuth } from "@/lib/auth-client";
 import { ModalAgendamento, SessaoParaEditar } from "./ModalAgendamento";
 import { ModalProntuario } from "./ModalProntuario";
@@ -60,15 +61,9 @@ function adicionarDias(data: Date, dias: number): Date {
   return d;
 }
 
-function deveExibirBotaoIniciar(sessao: Sessao, agora: Date): boolean {
-  if (sessao.status !== "agendada") return false;
-  if (sessao.sessaoIniciada) return false;
-  const dataSessao = new Date(sessao.dataHora);
-  const diffMin = (agora.getTime() - dataSessao.getTime()) / 60_000;
-  return diffMin >= -15 && diffMin <= 15;
-}
 
 export default function PaginaAgenda() {
+  const roteador = useRouter();
   const [inicioSemana, setInicioSemana] = useState<Date>(() => segundaFeira(new Date()));
   const [sessoes, setSessoes] = useState<Sessao[]>([]);
   const [carregando, setCarregando] = useState(false);
@@ -85,13 +80,18 @@ export default function PaginaAgenda() {
     dataHora: string;
   } | null>(null);
   const [sessaoAoVivo, setSessaoAoVivo] = useState<Sessao | null>(null);
-  const [horaAtual, setHoraAtual] = useState(() => new Date());
-
-  // Atualiza horaAtual a cada minuto para reavaliação dos botões "Iniciar"
-  useEffect(() => {
-    const interval = setInterval(() => setHoraAtual(new Date()), 60_000);
-    return () => clearInterval(interval);
-  }, []);
+  const [sessaoMenuAberto, setSessaoMenuAberto] = useState<string | null>(null);
+  const [modalIniciarSessao, setModalIniciarSessao] = useState<{
+    sessaoId: string;
+    pacienteId: string;
+    pacienteNome: string;
+    dataHora: string;
+  } | null>(null);
+  const [etapaIniciarSessao, setEtapaIniciarSessao] = useState<1 | 2 | 3>(1);
+  const [tipoSessaoModal, setTipoSessaoModal] = useState<"presencial" | "online" | null>(null);
+  const [modoGravacao, setModoGravacao] = useState<"aba" | "microfone" | null>(null);
+  const [consentimentoGravacaoPaciente, setConsentimentoGravacaoPaciente] = useState(false);
+  const [carregandoConsent, setCarregandoConsent] = useState(false);
 
   const sessoesEmTranscricaoRef = useRef<string[]>([]);
 
@@ -197,6 +197,31 @@ export default function PaginaAgenda() {
     setDataModalInicial(d);
     setSessaoParaEditar(null);
     setModalAberto(true);
+  }
+
+  function abrirModalIniciarSessao(s: Sessao) {
+    setModalIniciarSessao({
+      sessaoId: s.id,
+      pacienteId: s.paciente.id,
+      pacienteNome: s.paciente.nome,
+      dataHora: s.dataHora,
+    });
+    setEtapaIniciarSessao(1);
+    setTipoSessaoModal(null);
+    setModoGravacao(null);
+    setConsentimentoGravacaoPaciente(false);
+  }
+
+  async function irParaEtapa2(pacienteId: string) {
+    setCarregandoConsent(true);
+    const headers = await obterHeadersAuth();
+    const resp = await fetch(`/api/pacientes/${pacienteId}`, { headers });
+    if (resp.ok) {
+      const pac = await resp.json();
+      setConsentimentoGravacaoPaciente(pac.consentimentoGravacao ?? false);
+    }
+    setCarregandoConsent(false);
+    setEtapaIniciarSessao(2);
   }
 
   function aoSessaoEncerrada(sessaoId: string) {
@@ -350,65 +375,25 @@ export default function PaginaAgenda() {
                 return (
                   <div
                     key={`${hora}-${diaIdx}`}
-                    onClick={() => abrirModalParaSlot(dia, hora)}
-                    className={`border-b border-r border-[#D4C5C0] p-1 cursor-pointer transition-colors relative ${fora ? "bg-[#F0EDE9]/60 hover:bg-[#EDE8E4]" : "hover:bg-[#F7F4F2]/70"}`}
+                    onClick={() => { setSessaoMenuAberto(null); abrirModalParaSlot(dia, hora); }}
+                    className={`border-b border-r border-[#D4C5C0] p-0 cursor-pointer transition-colors relative ${fora ? "bg-[#F0EDE9]/60 hover:bg-[#EDE8E4]" : "hover:bg-[#F7F4F2]/70"}`}
                   >
                     {slotsHora.map((s) => {
-                      const podeIniciar = deveExibirBotaoIniciar(s, horaAtual);
+                      const menuAberto = sessaoMenuAberto === s.id;
                       return (
                         <div
                           key={s.id}
-                          onClick={(e) => e.stopPropagation()}
-                          className={`rounded px-1.5 py-1 mb-1 text-[11px] leading-tight ${COR_STATUS[s.status]} ${podeIniciar ? "ring-1 ring-[#C9847A] ring-offset-1" : ""}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSessaoMenuAberto(menuAberto ? null : s.id);
+                          }}
+                          className={`rounded w-full h-full min-h-[60px] px-1.5 py-1 text-[11px] leading-tight flex flex-col justify-between cursor-pointer ${COR_STATUS[s.status]}`}
                         >
-                          <div className="flex items-start justify-between gap-1">
-                            <div className="flex items-center gap-0.5 min-w-0">
-                              {s.status === "realizada" ? (
-                                <Link
-                                  href={`/prontuarios/${s.id}`}
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="font-medium truncate hover:underline"
-                                  title="Abrir prontuário"
-                                >
-                                  {s.paciente.nome.split(" ")[0]}
-                                </Link>
-                              ) : (
-                                <span className="font-medium truncate">{s.paciente.nome.split(" ")[0]}</span>
-                              )}
-                              {fora && (
-                                <AlertTriangle size={8} className="text-amber-200 shrink-0" />
-                              )}
-                            </div>
-                            <div className="flex gap-0.5 shrink-0">
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSessaoParaEditar({
-                                    id: s.id,
-                                    pacienteId: s.paciente.id,
-                                    pacienteNome: s.paciente.nome,
-                                    dataHora: s.dataHora,
-                                    duracaoMin: s.duracaoMin,
-                                    valor: s.valor,
-                                  });
-                                  setModalAberto(true);
-                                }}
-                                className="opacity-70 hover:opacity-100 transition-opacity"
-                                title="Editar"
-                              >
-                                <Pencil size={10} />
-                              </button>
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setConfirmandoExclusao(s.id);
-                                }}
-                                className="opacity-70 hover:opacity-100 transition-opacity"
-                                title="Remover"
-                              >
-                                <Trash2 size={10} />
-                              </button>
-                            </div>
+                          <div className="flex items-center gap-0.5 min-w-0">
+                            <span className="font-medium truncate">{s.paciente.nome.split(" ")[0]}</span>
+                            {fora && (
+                              <AlertTriangle size={8} className="text-amber-200 shrink-0" />
+                            )}
                           </div>
                           <p className="opacity-75 text-[10px]">
                             {new Date(s.dataHora).toLocaleTimeString("pt-BR", {
@@ -439,8 +424,9 @@ export default function PaginaAgenda() {
                             </span>
                           )}
 
-                          {confirmandoExclusao === s.id ? (
-                            <div className="mt-1">
+                          {/* Confirmação de exclusão */}
+                          {confirmandoExclusao === s.id && (
+                            <div className="mt-1" onClick={(e) => e.stopPropagation()}>
                               {erroExclusao[s.id] ? (
                                 <p className="text-[9px] opacity-90 leading-tight mb-1">
                                   {erroExclusao[s.id]}
@@ -467,36 +453,68 @@ export default function PaginaAgenda() {
                                 Fechar
                               </button>
                             </div>
-                          ) : (
-                            <>
-                              {/* Botão Iniciar sessão */}
-                              {podeIniciar && (
+                          )}
+
+                          {/* Menu de ações inline */}
+                          {menuAberto && confirmandoExclusao !== s.id && (
+                            <div
+                              className="mt-1.5 rounded border border-[#D4C5C0] bg-white text-[#1E2A3A] overflow-hidden"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {s.status === "agendada" && (
                                 <button
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    setSessaoAoVivo(s);
+                                    setSessaoMenuAberto(null);
+                                    abrirModalIniciarSessao(s);
                                   }}
-                                  className="mt-1 w-full flex items-center justify-center gap-0.5 text-[9px] bg-[#C9847A] hover:bg-[#B5706A] text-white rounded px-1 py-0.5 font-medium transition-colors"
+                                  className="flex items-center gap-1.5 w-full px-2 py-1.5 text-[10px] font-medium hover:bg-[#F7F4F2] transition-colors border-b border-[#EDE8E4]"
                                 >
-                                  <Play size={7} />
+                                  <Play size={9} className="text-[#C9847A] shrink-0" />
                                   Iniciar sessão
                                 </button>
                               )}
-
-                              {!podeIniciar && (
-                                <select
-                                  value={s.status}
-                                  onChange={(e) => alterarStatus(s.id, e.target.value)}
-                                  className="mt-1 w-full text-[10px] bg-white/20 border border-white/30 rounded px-0.5 py-0.5 text-white cursor-pointer"
-                                  onClick={(e) => e.stopPropagation()}
+                              {s.status === "realizada" && (
+                                <Link
+                                  href={`/prontuarios/${s.id}`}
+                                  onClick={() => setSessaoMenuAberto(null)}
+                                  className="flex items-center gap-1.5 w-full px-2 py-1.5 text-[10px] font-medium hover:bg-[#F7F4F2] transition-colors border-b border-[#EDE8E4]"
                                 >
-                                  <option value="agendada" className="text-[#1E2A3A]">Agendada</option>
-                                  <option value="realizada" className="text-[#1E2A3A]">Realizada</option>
-                                  <option value="cancelada" className="text-[#1E2A3A]">Cancelada</option>
-                                  <option value="falta" className="text-[#1E2A3A]">Falta</option>
-                                </select>
+                                  <Play size={9} className="text-[#2E7D5E] shrink-0" />
+                                  Ver prontuário
+                                </Link>
                               )}
-                            </>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSessaoMenuAberto(null);
+                                  setSessaoParaEditar({
+                                    id: s.id,
+                                    pacienteId: s.paciente.id,
+                                    pacienteNome: s.paciente.nome,
+                                    dataHora: s.dataHora,
+                                    duracaoMin: s.duracaoMin,
+                                    valor: s.valor,
+                                  });
+                                  setModalAberto(true);
+                                }}
+                                className="flex items-center gap-1.5 w-full px-2 py-1.5 text-[10px] hover:bg-[#F7F4F2] transition-colors border-b border-[#EDE8E4]"
+                              >
+                                <Pencil size={9} className="text-[#1E2A3A]/50 shrink-0" />
+                                Editar
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSessaoMenuAberto(null);
+                                  setConfirmandoExclusao(s.id);
+                                }}
+                                className="flex items-center gap-1.5 w-full px-2 py-1.5 text-[10px] text-[#C0392B] hover:bg-[#FDF5F5] transition-colors"
+                              >
+                                <Trash2 size={9} className="shrink-0" />
+                                Excluir
+                              </button>
+                            </div>
                           )}
                         </div>
                       );
@@ -549,6 +567,140 @@ export default function PaginaAgenda() {
           onFechar={() => setSessaoAoVivo(null)}
           onSessaoEncerrada={aoSessaoEncerrada}
         />
+      )}
+
+      {modalIniciarSessao && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
+          <div className="bg-[#F7F4F2] rounded-xl shadow-xl w-full max-w-md">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[#D4C5C0]/60">
+              <h2 className="text-sm font-semibold text-[#1E2A3A]">
+                {etapaIniciarSessao === 1 && "Como será a sessão?"}
+                {etapaIniciarSessao === 2 && "Gravação da sessão"}
+                {etapaIniciarSessao === 3 && "Confirmar início"}
+              </h2>
+              <button
+                onClick={() => setModalIniciarSessao(null)}
+                className="text-[#1E2A3A]/40 hover:text-[#1E2A3A] transition-colors"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="px-6 py-5">
+              {etapaIniciarSessao === 1 && (
+                <div className="space-y-3">
+                  <button
+                    onClick={() => {
+                      setTipoSessaoModal("presencial");
+                      setModoGravacao(null);
+                      setEtapaIniciarSessao(3);
+                    }}
+                    className="w-full py-4 px-4 border-2 border-[#D4C5C0] hover:border-[#C9847A] rounded-lg text-left transition-all group"
+                  >
+                    <p className="text-sm font-semibold text-[#1E2A3A] group-hover:text-[#C9847A]">Presencial</p>
+                    <p className="text-xs text-[#1E2A3A]/50 mt-0.5">Sessão sem gravação de áudio</p>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setTipoSessaoModal("online");
+                      irParaEtapa2(modalIniciarSessao.pacienteId);
+                    }}
+                    className="w-full py-4 px-4 border-2 border-[#D4C5C0] hover:border-[#C9847A] rounded-lg text-left transition-all group"
+                  >
+                    <p className="text-sm font-semibold text-[#1E2A3A] group-hover:text-[#C9847A]">Online</p>
+                    <p className="text-xs text-[#1E2A3A]/50 mt-0.5">Sessão via videochamada, com opção de gravação</p>
+                  </button>
+                </div>
+              )}
+
+              {etapaIniciarSessao === 2 && (
+                <div className="space-y-4">
+                  {carregandoConsent ? (
+                    <p className="text-sm text-[#1E2A3A]/50 py-2">Carregando...</p>
+                  ) : consentimentoGravacaoPaciente ? (
+                    <>
+                      <p className="text-sm text-[#1E2A3A]/70">
+                        Este paciente autorizou gravação das sessões.
+                      </p>
+                      <div className="space-y-2">
+                        <button
+                          onClick={() => { setModoGravacao("aba"); setEtapaIniciarSessao(3); }}
+                          className="w-full py-3 px-4 border-2 border-[#D4C5C0] hover:border-[#C9847A] rounded-lg text-left transition-all group"
+                        >
+                          <p className="text-sm font-semibold text-[#1E2A3A] group-hover:text-[#C9847A]">Compartilhar aba com áudio</p>
+                          <p className="text-xs text-[#1E2A3A]/50 mt-0.5">Captura o áudio da aba do navegador</p>
+                        </button>
+                        <button
+                          onClick={() => { setModoGravacao("microfone"); setEtapaIniciarSessao(3); }}
+                          className="w-full py-3 px-4 border-2 border-[#D4C5C0] hover:border-[#C9847A] rounded-lg text-left transition-all group"
+                        >
+                          <p className="text-sm font-semibold text-[#1E2A3A] group-hover:text-[#C9847A]">Usar apenas meu microfone</p>
+                          <p className="text-xs text-[#1E2A3A]/50 mt-0.5">Grava apenas sua voz</p>
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm text-[#1E2A3A]/70">
+                        Este paciente não autorizou gravação. Você poderá gravar um resumo em áudio depois.
+                      </p>
+                      <button
+                        onClick={() => { setModoGravacao(null); setEtapaIniciarSessao(3); }}
+                        className="w-full py-2.5 bg-[#C9847A] hover:bg-[#B5706A] text-white rounded-md text-sm font-medium transition-colors"
+                      >
+                        Continuar sem gravação
+                      </button>
+                    </>
+                  )}
+                  <button
+                    onClick={() => setEtapaIniciarSessao(1)}
+                    className="text-xs text-[#1E2A3A]/40 hover:text-[#1E2A3A]/70 transition-colors block"
+                  >
+                    Voltar
+                  </button>
+                </div>
+              )}
+
+              {etapaIniciarSessao === 3 && (
+                <div className="space-y-5">
+                  <div className="bg-white border border-[#D4C5C0]/60 rounded-lg p-4 space-y-2.5">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-[#1E2A3A]/50">Paciente</span>
+                      <span className="font-medium text-[#1E2A3A]">{modalIniciarSessao.pacienteNome}</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-[#1E2A3A]/50">Tipo</span>
+                      <span className="font-medium text-[#1E2A3A] capitalize">{tipoSessaoModal}</span>
+                    </div>
+                    {modoGravacao && (
+                      <div className="flex justify-between text-xs">
+                        <span className="text-[#1E2A3A]/50">Gravação</span>
+                        <span className="font-medium text-[#1E2A3A]">
+                          {modoGravacao === "aba" ? "Compartilhar aba" : "Microfone"}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    onClick={() => {
+                      roteador.push(`/prontuarios/${modalIniciarSessao.sessaoId}?modo=${modoGravacao ?? "nenhum"}`);
+                      setModalIniciarSessao(null);
+                    }}
+                    className="w-full py-2.5 bg-[#C9847A] hover:bg-[#B5706A] text-white rounded-md text-sm font-medium transition-colors"
+                  >
+                    Iniciar sessão
+                  </button>
+                  <button
+                    onClick={() => setEtapaIniciarSessao(1)}
+                    className="text-xs text-[#1E2A3A]/40 hover:text-[#1E2A3A]/70 transition-colors block"
+                  >
+                    Voltar
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

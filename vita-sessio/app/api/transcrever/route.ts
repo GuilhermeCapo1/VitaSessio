@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { obterProfissionalId } from "@/lib/auth-api";
 import { supabaseAdmin } from "@/lib/supabase-admin";
-import openai from "@/lib/openai";
+import { transcreverAudio, transcreverComDiarizacao } from "@/lib/assemblyai";
 
 export async function POST(req: NextRequest) {
   try {
@@ -14,12 +14,13 @@ export async function POST(req: NextRequest) {
     const form = await req.formData();
     const arquivo = form.get("audio") as File | null;
     const sessaoId = form.get("sessaoId") as string | null;
+    const comDiarizacao = form.get("comDiarizacao") as string | null;
 
     if (!arquivo || arquivo.size === 0) {
       return NextResponse.json({ erro: "Arquivo de áudio inválido" }, { status: 400 });
     }
 
-    const TAMANHO_MAXIMO = 25 * 1024 * 1024; // 25MB (limite do Whisper)
+    const TAMANHO_MAXIMO = 25 * 1024 * 1024;
     if (arquivo.size > TAMANHO_MAXIMO) {
       return NextResponse.json(
         { erro: "Arquivo muito grande. O limite é 25MB." },
@@ -50,10 +51,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ erro: "Sessão não encontrada" }, { status: 404 });
     }
 
+    const buffer = Buffer.from(await arquivo.arrayBuffer());
+
     // Upload para Supabase Storage (falha silenciosa — não bloqueia transcrição)
     const caminho = `${profissionalId}/${sessaoId}/sessao-${Date.now()}.webm`;
     try {
-      const buffer = Buffer.from(await arquivo.arrayBuffer());
       const { error } = await supabaseAdmin.storage
         .from("audios")
         .upload(caminho, buffer, { contentType: arquivo.type || "audio/webm", upsert: true });
@@ -68,13 +70,11 @@ export async function POST(req: NextRequest) {
       // Upload opcional — não interrompe o fluxo
     }
 
-    // Transcrição com Whisper
-    const resultado = await openai.audio.transcriptions.create({
-      file: arquivo,
-      model: "whisper-1",
-      language: "pt",
-    });
-    const transcricao = resultado.text;
+    // Transcrição com AssemblyAI
+    const transcricao =
+      comDiarizacao === "true"
+        ? await transcreverComDiarizacao(buffer, arquivo.name)
+        : await transcreverAudio(buffer, arquivo.name);
 
     // Salva transcrição no prontuário (cria se ainda não existir)
     const prontuario = await prisma.prontuario.upsert({
@@ -91,19 +91,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ transcricao, prontuarioId: prontuario.id });
   } catch (error) {
     console.error("Erro ao transcrever:", error);
-
-    if (
-      error &&
-      typeof error === "object" &&
-      "code" in error &&
-      error.code === "insufficient_quota"
-    ) {
-      return NextResponse.json(
-        { erro: "Quota da OpenAI excedida. Adicione créditos em platform.openai.com/account/billing." },
-        { status: 402 }
-      );
-    }
-
     return NextResponse.json(
       { erro: "Erro interno ao transcrever áudio" },
       { status: 500 }

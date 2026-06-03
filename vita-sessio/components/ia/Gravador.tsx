@@ -9,6 +9,7 @@ type Estado = "idle" | "gravando" | "pausado" | "concluido" | "enviando";
 interface GravadorProps {
   sessaoId: string;
   prontuarioId: string | null;
+  comDiarizacao: boolean;
   onTranscricao: (transcricao: string, prontuarioId: string) => void;
 }
 
@@ -18,7 +19,7 @@ function formatarTempo(segundos: number): string {
   return `${m}:${s}`;
 }
 
-export function Gravador({ sessaoId, onTranscricao }: GravadorProps) {
+export function Gravador({ sessaoId, comDiarizacao, onTranscricao }: GravadorProps) {
   const [estado, setEstado] = useState<Estado>("idle");
   const [segundos, setSegundos] = useState(0);
   const [urlAudio, setUrlAudio] = useState<string | null>(null);
@@ -125,6 +126,7 @@ export function Gravador({ sessaoId, onTranscricao }: GravadorProps) {
       const formData = new FormData();
       formData.append("audio", blobRef.current, "sessao.webm");
       formData.append("sessaoId", sessaoId);
+      formData.append("comDiarizacao", comDiarizacao ? "true" : "false");
 
       const resp = await fetch("/api/transcrever", {
         method: "POST",
@@ -210,7 +212,7 @@ export function Gravador({ sessaoId, onTranscricao }: GravadorProps) {
               className="flex items-center gap-2 px-4 py-2 bg-[#C9847A] hover:bg-[#B5706A] text-white rounded-md text-sm font-medium transition-colors"
             >
               <Upload size={14} />
-              Transcrever com IA
+              {comDiarizacao ? "Transcrever sessão com IA" : "Transcrever anotação com IA"}
             </button>
             <button
               onClick={regravar}
@@ -225,7 +227,7 @@ export function Gravador({ sessaoId, onTranscricao }: GravadorProps) {
       {estado === "enviando" && (
         <div className="flex items-center gap-2 text-sm text-[#1E2A3A]/60">
           <Loader2 size={15} className="animate-spin" />
-          Transcrevendo com Whisper...
+          {comDiarizacao ? "Transcrevendo sessão..." : "Transcrevendo..."}
         </div>
       )}
 

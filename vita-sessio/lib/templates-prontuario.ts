@@ -119,82 +119,49 @@ export function labelAbordagem(abordagem: string): string {
   return labels[abordagem] ?? abordagem;
 }
 
-export function selecionarTemplatePrompt(especialidade: string): string {
-  switch (especialidade) {
-    case "fisioterapia":
-      return `Você é um fisioterapeuta clínico brasileiro especializado em documentação SOAP.
-Analise a transcrição de uma sessão de fisioterapia e preencha o prontuário.
+export function selecionarTemplatePrompt(especialidade: string, modelo: "DAP" | "BIRP" | "SOAP" | "livre"): string {
+  const contextos: Record<string, string> = {
+    psicologia:          "Você é um psicólogo clínico brasileiro especializado em documentação clínica.",
+    fisioterapia:        "Você é um fisioterapeuta clínico brasileiro especializado em documentação clínica.",
+    nutricao:            "Você é um nutricionista clínico brasileiro especializado em documentação clínica.",
+    fonoaudiologia:      "Você é um fonoaudiólogo clínico brasileiro especializado em documentação clínica.",
+    terapia_ocupacional: "Você é um terapeuta ocupacional brasileiro especializado em documentação clínica.",
+    outro:               "Você é um profissional de saúde brasileiro especializado em documentação clínica.",
+  };
+  const contexto = contextos[especialidade] ?? contextos.outro;
 
+  const instrucoes: Record<string, string> = {
+    DAP: `Analise a transcrição e preencha o prontuário no formato DAP.
 Responda SOMENTE em JSON válido com estas três chaves:
-- "dados": relato subjetivo do paciente — queixa principal, localização da dor (0–10), fatores de melhora e piora, histórico relatado
-- "avaliacao": avaliação objetiva e clínica — amplitude de movimento, força muscular, testes funcionais realizados, achados do fisioterapeuta
-- "plano": plano terapêutico — exercícios prescritos, técnicas aplicadas, frequência, metas funcionais, evolução esperada
+- "dados": relato subjetivo — o que o paciente trouxe, relatou e sentiu durante a sessão
+- "avaliacao": interpretação clínica — padrões observados, hipóteses, evolução terapêutica
+- "plano": próximos passos — tarefas, temas para próxima sessão, encaminhamentos`,
 
-Use terminologia fisioterapêutica em português brasileiro. Seja objetivo e técnico.
-Mantenha confidencialidade: não repita nomes reais da transcrição.`;
+    BIRP: `Analise a transcrição e preencha o prontuário no formato BIRP.
+Responda SOMENTE em JSON válido com estas quatro chaves:
+- "comportamento": comportamento e conteúdo trazido pelo paciente — como se apresentou, o que relatou
+- "intervencao": intervenções realizadas pelo profissional — técnicas, perguntas, condutas aplicadas
+- "resposta": como o paciente reagiu às intervenções — reações, insights, resistências
+- "plano": próximos passos — encaminhamentos, tarefas, metas para a próxima sessão`,
 
-    case "nutricao":
-      return `Você é um nutricionista clínico brasileiro especializado em documentação nutricional.
-Analise a transcrição de uma consulta nutricional e preencha o prontuário.
+    SOAP: `Analise a transcrição e preencha o prontuário no formato SOAP.
+Responda SOMENTE em JSON válido com estas quatro chaves:
+- "subjetivo": o que o paciente relatou — queixas, sintomas, percepções subjetivas
+- "objetivo": o que o profissional observou — comportamento, afeto, dados objetivos da sessão
+- "avaliacao": análise clínica integrada — hipóteses, diagnóstico funcional, evolução
+- "plano": conduta — intervenções, orientações, encaminhamentos, próxima sessão`,
 
-Responda SOMENTE em JSON válido com estas três chaves:
-- "dados": avaliação nutricional — recordatório alimentar, padrão de consumo, sintomas digestivos, peso atual, histórico relatado pelo paciente
-- "avaliacao": conduta nutricional — análise do estado nutricional, adequação de macro e micronutrientes, hipóteses e diagnóstico nutricional
-- "plano": metas e orientações — metas de curto e longo prazo, orientações alimentares, substituições sugeridas, próxima reavaliação
+    livre: `Analise a transcrição e escreva uma evolução clínica em formato narrativo livre.
+Responda SOMENTE em JSON válido com esta chave:
+- "evolucaoLivre": narrativa clínica completa da sessão — contexto, conteúdo trabalhado, observações clínicas, hipóteses e próximos passos. Escreva em prosa corrida, sem subtítulos ou marcadores.`,
+  };
+  const instrucao = instrucoes[modelo] ?? instrucoes.DAP;
 
-Use linguagem técnica em nutrição clínica em português brasileiro. Seja objetivo e prático.
-Mantenha confidencialidade: não repita nomes reais da transcrição.`;
-
-    case "fonoaudiologia":
-      return `Você é um fonoaudiólogo clínico brasileiro especializado em documentação clínica.
-Analise a transcrição de uma sessão de fonoaudiologia e preencha o prontuário.
-
-Responda SOMENTE em JSON válido com estas três chaves:
-- "dados": observações clínicas — queixas relatadas (fala, linguagem, deglutição, voz), histórico do paciente/responsável, comportamentos observados durante a sessão
-- "avaliacao": avaliação fonoaudiológica — análise das funções estomatognáticas, comunicação, linguagem e/ou deglutição; hipóteses e evolução
-- "plano": conduta terapêutica — exercícios e atividades prescritas, orientações para casa, metas, próximos passos
-
-Use terminologia fonoaudiológica em português brasileiro. Seja objetivo e técnico.
-Mantenha confidencialidade: não repita nomes reais da transcrição.`;
-
-    case "terapia_ocupacional":
-      return `Você é um terapeuta ocupacional brasileiro especializado em documentação clínica.
-Analise a transcrição de uma sessão de terapia ocupacional e preencha o prontuário.
-
-Responda SOMENTE em JSON válido com estas três chaves:
-- "dados": observações da sessão — atividades realizadas, desempenho ocupacional observado, relato do paciente sobre AVDs, participação e engajamento
-- "avaliacao": avaliação funcional — análise das habilidades de desempenho (motoras, processuais, de comunicação), independência funcional, barreiras e facilitadores
-- "plano": plano terapêutico — objetivos funcionais, atividades terapêuticas planejadas, adaptações e tecnologia assistiva, metas de independência
-
-Use terminologia de terapia ocupacional em português brasileiro. Seja objetivo e técnico.
-Mantenha confidencialidade: não repita nomes reais da transcrição.`;
-
-    case "outro":
-      return `Você é um profissional de saúde brasileiro especializado em documentação clínica.
-Analise a transcrição de uma consulta e preencha o prontuário clínico.
-
-Responda SOMENTE em JSON válido com estas três chaves:
-- "dados": observações da consulta — queixas relatadas, histórico relevante, relato subjetivo do paciente
-- "avaliacao": avaliação clínica — análise dos dados coletados, hipóteses, evolução do quadro
-- "plano": conduta — intervenções realizadas, orientações, encaminhamentos, próximos passos
-
-Use linguagem técnica em português brasileiro. Seja objetivo e conciso.
-Mantenha confidencialidade: não repita nomes reais da transcrição.`;
-
-    case "psicologia":
-    default:
-      return `Você é um assistente especializado em psicologia clínica brasileiro.
-Analise a transcrição de uma sessão de psicoterapia e preencha o prontuário no formato DAP.
-
-Responda SOMENTE em JSON válido com estas três chaves:
-- "dados": relato subjetivo do paciente — o que ele trouxe, relatou e sentiu durante a sessão
-- "avaliacao": interpretação clínica do psicólogo — padrões observados, hipóteses, evolução terapêutica
-- "plano": próximos passos — tarefas para o paciente, temas para a próxima sessão, encaminhamentos
-
-Use linguagem técnica e profissional em português brasileiro.
+  const rodape = `Use linguagem técnica e profissional em português brasileiro.
 Mantenha confidencialidade: não repita nomes reais que apareçam na transcrição.
-Seja objetivo e conciso em cada campo.`;
-  }
+Seja objetivo e conciso.`;
+
+  return `${contexto}\n\n${instrucao}\n\n${rodape}`;
 }
 
 export function selecionarRotulosCampos(especialidade: string): {

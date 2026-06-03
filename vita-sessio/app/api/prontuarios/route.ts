@@ -9,6 +9,13 @@ const esquemaCriacao = z.object({
   dados: z.string().optional(),
   avaliacao: z.string().optional(),
   plano: z.string().optional(),
+  modeloUsado: z.enum(["DAP", "BIRP", "SOAP", "livre"]).optional(),
+  comportamento: z.string().optional(),
+  intervencao: z.string().optional(),
+  resposta: z.string().optional(),
+  subjetivo: z.string().optional(),
+  objetivo: z.string().optional(),
+  evolucaoLivre: z.string().optional(),
 });
 
 export async function GET(req: NextRequest) {
@@ -120,7 +127,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { sessaoId, dados, avaliacao, plano } = resultado.data;
+    const { sessaoId, dados, avaliacao, plano, modeloUsado, comportamento, intervencao, resposta, subjetivo, objetivo, evolucaoLivre } = resultado.data;
 
     const sessao = await prisma.sessao.findFirst({
       where: { id: sessaoId, profissionalId, arquivado: false },
@@ -149,6 +156,13 @@ export async function POST(req: NextRequest) {
         dados,
         avaliacao,
         plano,
+        ...(modeloUsado !== undefined && { modeloUsado }),
+        ...(comportamento !== undefined && { comportamento }),
+        ...(intervencao !== undefined && { intervencao }),
+        ...(resposta !== undefined && { resposta }),
+        ...(subjetivo !== undefined && { subjetivo }),
+        ...(objetivo !== undefined && { objetivo }),
+        ...(evolucaoLivre !== undefined && { evolucaoLivre }),
       },
     });
 

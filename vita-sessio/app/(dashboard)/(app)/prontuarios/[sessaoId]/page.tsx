@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { obterHeadersAuth } from "@/lib/auth-client";
 import { Gravador } from "@/components/ia/Gravador";
-import { selecionarRotulosCampos, labelAbordagem } from "@/lib/templates-prontuario";
+import { labelAbordagem } from "@/lib/templates-prontuario";
 
 type Sessao = {
   dataHora: string;
@@ -32,6 +32,12 @@ type Prontuario = {
   transcricao: string | null;
   geradoPorIA: boolean;
   abordagemUtilizada: string | null;
+  comportamento: string | null;
+  intervencao: string | null;
+  resposta: string | null;
+  subjetivo: string | null;
+  objetivo: string | null;
+  evolucaoLivre: string | null;
 };
 
 function AutoTextarea({
@@ -100,6 +106,14 @@ export default function PaginaProntuario() {
   const [gerando, setGerando] = useState(false);
   const [feedback, setFeedback] = useState<"sucesso" | "erro" | null>(null);
   const [erroIA, setErroIA] = useState<string | null>(null);
+  const [modeloProntuario, setModeloProntuario] = useState<"DAP" | "BIRP" | "SOAP" | "livre">("DAP");
+  const [pacienteAutorizouGravacao, setPacienteAutorizouGravacao] = useState(false);
+  const [comportamento, setComportamento] = useState("");
+  const [intervencao, setIntervencao] = useState("");
+  const [resposta, setResposta] = useState("");
+  const [subjetivo, setSubjetivo] = useState("");
+  const [objetivo, setObjetivo] = useState("");
+  const [evolucaoLivre, setEvolucaoLivre] = useState("");
 
   const obterHeaders = useCallback(async () => {
     return await obterHeadersAuth();
@@ -115,12 +129,25 @@ export default function PaginaProntuario() {
         fetch("/api/profissionais/eu", { headers }),
       ]);
 
-      if (respSessao.ok) setSessao(await respSessao.json());
+      let sessaoCarregada: Sessao | null = null;
+      if (respSessao.ok) {
+        sessaoCarregada = await respSessao.json();
+        setSessao(sessaoCarregada);
+      }
       if (respProfissional.ok) {
         const prof = await respProfissional.json();
         setEspecialidade(prof.especialidade ?? "psicologia");
         setAbordagemPerfil(prof.abordagemTeorica ?? "");
         setAbordagemSelecionada(prof.abordagemTeorica ?? "");
+      }
+
+      if (sessaoCarregada) {
+        const respPaciente = await fetch(`/api/pacientes/${sessaoCarregada.paciente.id}`, { headers });
+        if (respPaciente.ok) {
+          const pac = await respPaciente.json();
+          setModeloProntuario(pac.modeloProntuario ?? "DAP");
+          setPacienteAutorizouGravacao(pac.consentimentoGravacao ?? false);
+        }
       }
 
       if (respProntuario.ok) {
@@ -133,6 +160,12 @@ export default function PaginaProntuario() {
         setGeradoPorIA(p.geradoPorIA);
         setAbordagemUtilizada(p.abordagemUtilizada ?? null);
         if (p.abordagemUtilizada) setAbordagemSelecionada(p.abordagemUtilizada);
+        setComportamento(p.comportamento ?? "");
+        setIntervencao(p.intervencao ?? "");
+        setResposta(p.resposta ?? "");
+        setSubjetivo(p.subjetivo ?? "");
+        setObjetivo(p.objetivo ?? "");
+        setEvolucaoLivre(p.evolucaoLivre ?? "");
       }
 
       setCarregando(false);
@@ -156,11 +189,7 @@ export default function PaginaProntuario() {
       const resp = await fetch("/api/resumir", {
         method: "POST",
         headers: { ...headers, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          transcricao,
-          sessaoId,
-          abordagem: abordagemSelecionada || undefined,
-        }),
+        body: JSON.stringify({ transcricao, modelo: modeloProntuario }),
       });
 
       if (!resp.ok) {
@@ -168,12 +197,25 @@ export default function PaginaProntuario() {
         throw new Error(json.erro ?? "Erro ao gerar resumo");
       }
 
-      const dap = await resp.json();
-      setDados(dap.dados ?? "");
-      setAvaliacao(dap.avaliacao ?? "");
-      setPlano(dap.plano ?? "");
+      const resultado = await resp.json();
+      if (modeloProntuario === "DAP") {
+        setDados(resultado.dados ?? "");
+        setAvaliacao(resultado.avaliacao ?? "");
+        setPlano(resultado.plano ?? "");
+      } else if (modeloProntuario === "BIRP") {
+        setComportamento(resultado.comportamento ?? "");
+        setIntervencao(resultado.intervencao ?? "");
+        setResposta(resultado.resposta ?? "");
+        setPlano(resultado.plano ?? "");
+      } else if (modeloProntuario === "SOAP") {
+        setSubjetivo(resultado.subjetivo ?? "");
+        setObjetivo(resultado.objetivo ?? "");
+        setAvaliacao(resultado.avaliacao ?? "");
+        setPlano(resultado.plano ?? "");
+      } else if (modeloProntuario === "livre") {
+        setEvolucaoLivre(resultado.evolucaoLivre ?? "");
+      }
       setGeradoPorIA(true);
-      if (dap.abordagemUtilizada) setAbordagemUtilizada(dap.abordagemUtilizada);
     } catch (e) {
       setErroIA(e instanceof Error ? e.message : "Erro ao gerar com IA");
     } finally {
@@ -186,12 +228,14 @@ export default function PaginaProntuario() {
     setFeedback(null);
     const headers = await obterHeaders();
 
-    const corpo = {
-      dados,
-      avaliacao,
-      plano,
-      ...(geradoPorIA && { geradoPorIA: true }),
+    const corpoBase = { modeloUsado: modeloProntuario, transcricao, ...(geradoPorIA && { geradoPorIA: true }) };
+    const camposPorModelo = {
+      DAP:   { dados, avaliacao, plano },
+      BIRP:  { comportamento, intervencao, resposta, plano },
+      SOAP:  { subjetivo, objetivo, avaliacao, plano },
+      livre: { evolucaoLivre },
     };
+    const corpo = { ...corpoBase, ...camposPorModelo[modeloProntuario] };
 
     let ok = false;
 
@@ -278,9 +322,15 @@ export default function PaginaProntuario() {
 
       <div className="space-y-6">
         {/* Gravador */}
+        <p className="text-xs text-[#1E2A3A]/50">
+          {pacienteAutorizouGravacao
+            ? "🔴 Gravação autorizada — capture o áudio da sessão completa"
+            : "🎙️ Grave um resumo em áudio das suas anotações"}
+        </p>
         <Gravador
           sessaoId={sessaoId}
           prontuarioId={prontuarioId}
+          comDiarizacao={pacienteAutorizouGravacao}
           onTranscricao={aoTranscricaoConcluida}
         />
 
@@ -344,37 +394,39 @@ export default function PaginaProntuario() {
         )}
 
         {/* Campos do prontuário */}
-        {(() => {
-          const rotulos = selecionarRotulosCampos(especialidade);
-          return (
-            <>
-              <AutoTextarea
-                id="dados"
-                label={rotulos.dados}
-                descricao="Relato e observações da sessão"
-                valor={dados}
-                onChange={setDados}
-                placeholder="Descreva os dados e observações da sessão..."
-              />
-              <AutoTextarea
-                id="avaliacao"
-                label={rotulos.avaliacao}
-                descricao="Interpretação clínica e avaliação"
-                valor={avaliacao}
-                onChange={setAvaliacao}
-                placeholder="Análise clínica: padrões observados, hipóteses, evolução..."
-              />
-              <AutoTextarea
-                id="plano"
-                label={rotulos.plano}
-                descricao="Próximos passos e encaminhamentos"
-                valor={plano}
-                onChange={setPlano}
-                placeholder="Condutas, tarefas, metas e encaminhamentos..."
-              />
-            </>
-          );
-        })()}
+        <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#1E2A3A]/8 text-[#1E2A3A]/50 self-start">
+          Modelo: {modeloProntuario}
+        </span>
+
+        {modeloProntuario === "DAP" && (
+          <>
+            <AutoTextarea id="dados" label="D — Dados" descricao="Relato e observações da sessão" valor={dados} onChange={setDados} placeholder="O que o paciente trouxe, relatou e sentiu..." />
+            <AutoTextarea id="avaliacao" label="A — Avaliação" descricao="Interpretação clínica" valor={avaliacao} onChange={setAvaliacao} placeholder="Padrões observados, hipóteses, evolução..." />
+            <AutoTextarea id="plano" label="P — Plano" descricao="Próximos passos" valor={plano} onChange={setPlano} placeholder="Tarefas, temas para próxima sessão, encaminhamentos..." />
+          </>
+        )}
+
+        {modeloProntuario === "BIRP" && (
+          <>
+            <AutoTextarea id="comportamento" label="B — Comportamento" descricao="Como o paciente se apresentou e o que trouxe" valor={comportamento} onChange={setComportamento} placeholder="Comportamento, conteúdo relatado, apresentação..." />
+            <AutoTextarea id="intervencao" label="I — Intervenção" descricao="O que você fez como profissional" valor={intervencao} onChange={setIntervencao} placeholder="Técnicas aplicadas, perguntas, condutas..." />
+            <AutoTextarea id="resposta" label="R — Resposta" descricao="Como o paciente reagiu" valor={resposta} onChange={setResposta} placeholder="Reações, insights, resistências observadas..." />
+            <AutoTextarea id="plano-birp" label="P — Plano" descricao="Próximos passos" valor={plano} onChange={setPlano} placeholder="Encaminhamentos, tarefas, metas..." />
+          </>
+        )}
+
+        {modeloProntuario === "SOAP" && (
+          <>
+            <AutoTextarea id="subjetivo" label="S — Subjetivo" descricao="O que o paciente relatou" valor={subjetivo} onChange={setSubjetivo} placeholder="Queixas, sintomas, percepções subjetivas..." />
+            <AutoTextarea id="objetivo" label="O — Objetivo" descricao="O que você observou" valor={objetivo} onChange={setObjetivo} placeholder="Comportamento, afeto, dados objetivos..." />
+            <AutoTextarea id="avaliacao-soap" label="A — Avaliação" descricao="Análise clínica integrada" valor={avaliacao} onChange={setAvaliacao} placeholder="Hipóteses, diagnóstico funcional, evolução..." />
+            <AutoTextarea id="plano-soap" label="P — Plano" descricao="Conduta" valor={plano} onChange={setPlano} placeholder="Intervenções, orientações, encaminhamentos..." />
+          </>
+        )}
+
+        {modeloProntuario === "livre" && (
+          <AutoTextarea id="evolucaoLivre" label="Evolução clínica" descricao="Narrativa livre da sessão" valor={evolucaoLivre} onChange={setEvolucaoLivre} placeholder="Descreva a sessão em narrativa clínica livre..." />
+        )}
 
         {/* Botão salvar */}
         <div className="flex items-center gap-3 pt-2">

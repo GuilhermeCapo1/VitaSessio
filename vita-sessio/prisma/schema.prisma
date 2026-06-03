@@ -33,14 +33,16 @@ model Profissional {
   criadoEm                 DateTime  @default(now())
   atualizadoEm             DateTime  @updatedAt
 
-  pacientes    Paciente[]
-  sessoes      Sessao[]
-  prontuarios  Prontuario[]
-  cobrancas    Cobranca[]
-  auditLogs    AuditLog[]
-  medicamentos Medicamento[]
-  anamneses    Anamnese[]
-  pacotes      Pacote[]
+  pacientes            Paciente[]
+  sessoes              Sessao[]
+  prontuarios          Prontuario[]
+  cobrancas            Cobranca[]
+  auditLogs            AuditLog[]
+  medicamentos         Medicamento[]
+  anamneses            Anamnese[]
+  pacotes              Pacote[]
+  planosTerapeuticos   PlanoTerapeutico[]
+  encerramentosCaso    EncerramentoCaso[]
 
   @@index([email])
 }
@@ -58,17 +60,23 @@ model Paciente {
   contatoEmergenciaTelefone  String?
   contatoEmergenciaRelacao   String?
   planoSaude                 String?
+  valorSessao                Decimal?  @db.Decimal(10, 2)
+  consentimentoGravacao        Boolean   @default(false)
+  consentimentoGravacaoDataEm  DateTime?
+  modeloProntuario           String   @default("DAP")
   arquivado      Boolean      @default(false)
   criadoEm       DateTime     @default(now())
   atualizadoEm   DateTime     @updatedAt
 
-  asaasClienteId String?
-  sessoes        Sessao[]
-  prontuarios    Prontuario[]
-  cobrancas      Cobranca[]
-  medicamentos   Medicamento[]
-  anamnese       Anamnese?
-  pacotes        Pacote[]
+  asaasClienteId    String?
+  sessoes           Sessao[]
+  prontuarios       Prontuario[]
+  cobrancas         Cobranca[]
+  medicamentos      Medicamento[]
+  anamnese          Anamnese?
+  pacotes           Pacote[]
+  planoTerapeutico  PlanoTerapeutico?
+  encerramentoCaso  EncerramentoCaso?
 
   @@index([profissionalId])
   @@index([nome])
@@ -86,6 +94,7 @@ model Sessao {
   status         String       @default("agendada")
   arquivado      Boolean      @default(false)
   audioUrl       String?
+  gravacaoComDiarizacao Boolean  @default(false)
   recorrencia             String?
   recorrenciaGrupoId      String?
   lembretEnviado          Boolean  @default(false)
@@ -124,6 +133,13 @@ model Prontuario {
   plano          String?
   transcricao    String?
   geradoPorIA          Boolean  @default(false)
+  modeloUsado          String   @default("DAP")
+  comportamento        String?
+  intervencao          String?
+  resposta             String?
+  subjetivo            String?
+  objetivo             String?
+  evolucaoLivre        String?
   abordagemUtilizada   String?
   criadoEm       DateTime     @default(now())
   atualizadoEm   DateTime     @updatedAt
@@ -225,4 +241,39 @@ model Anamnese {
   atualizadoEm        DateTime     @updatedAt
 
   @@index([profissionalId])
+}
+
+model PlanoTerapeutico {
+  id             String       @id @default(uuid())
+  pacienteId     String       @unique
+  paciente       Paciente     @relation(fields: [pacienteId], references: [id])
+  profissionalId String
+  profissional   Profissional @relation(fields: [profissionalId], references: [id])
+  hipoteses      String?
+  objetivos      String?
+  abordagem      String?
+  frequencia     String?
+  criadoEm       DateTime     @default(now())
+  atualizadoEm   DateTime     @updatedAt
+
+  @@index([profissionalId])
+  @@index([pacienteId])
+}
+
+model EncerramentoCaso {
+  id               String       @id @default(uuid())
+  pacienteId       String       @unique
+  paciente         Paciente     @relation(fields: [pacienteId], references: [id])
+  profissionalId   String
+  profissional     Profissional @relation(fields: [profissionalId], references: [id])
+  motivo           String?
+  resumoProcesso   String?
+  evolucaoGeral    String?
+  encaminhamentos  String?
+  dataEncerramento DateTime?
+  criadoEm         DateTime     @default(now())
+  atualizadoEm     DateTime     @updatedAt
+
+  @@index([profissionalId])
+  @@index([pacienteId])
 }

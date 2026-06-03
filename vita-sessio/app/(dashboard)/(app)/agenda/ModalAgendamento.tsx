@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { obterHeadersAuth } from "@/lib/auth-client";
 
-type Paciente = { id: string; nome: string };
+type Paciente = { id: string; nome: string; valorSessao?: string | null };
 
 type HorariosDisponiveis = {
   horarioInicio: string;
@@ -168,6 +168,10 @@ export function ModalAgendamento({
     setValue("pacienteId", p.id, { shouldValidate: true });
     setBuscaPaciente(p.nome);
     setDropdownAberto(false);
+
+    if (p.valorSessao != null && p.valorSessao !== "") {
+      setValue("valor", String(parseFloat(String(p.valorSessao)).toFixed(2)));
+    }
   }
 
   async function aoSubmeter(dados: DadosForm) {

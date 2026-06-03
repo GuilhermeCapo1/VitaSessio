@@ -3,20 +3,11 @@ import { z } from "zod";
 import { obterProfissionalId } from "@/lib/auth-api";
 import { prisma } from "@/lib/prisma";
 import openai from "@/lib/openai";
-import { selecionarTemplatePrompt, selecionarPromptAbordagem } from "@/lib/templates-prontuario";
+import { selecionarTemplatePrompt } from "@/lib/templates-prontuario";
 
 const esquema = z.object({
   transcricao: z.string().min(10, "Transcrição muito curta").max(50_000, "Transcrição muito longa"),
-  sessaoId: z.string().uuid().optional(),
-  abordagem: z.enum([
-    "psicanalise",
-    "tcc",
-    "humanista",
-    "gestalt",
-    "sistemica",
-    "transpessoal",
-    "integrativa",
-  ]).optional(),
+  modelo: z.enum(["DAP", "BIRP", "SOAP", "livre"]).default("DAP"),
 });
 
 export async function POST(req: NextRequest) {
@@ -35,23 +26,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { transcricao, sessaoId, abordagem } = resultado.data;
+    const { transcricao, modelo } = resultado.data;
 
     const profissional = await prisma.profissional.findUnique({
       where: { id: profissionalId },
-      select: { especialidade: true, abordagemTeorica: true },
+      select: { especialidade: true },
     });
 
     const especialidade = profissional?.especialidade ?? "psicologia";
-    const abordagemResolvida = abordagem ?? profissional?.abordagemTeorica ?? null;
 
-    const promptBase = selecionarTemplatePrompt(especialidade);
-    const promptAbordagem =
-      especialidade === "psicologia" ? selecionarPromptAbordagem(abordagemResolvida) : "";
-
-    const promptSistema = promptAbordagem
-      ? `${promptBase}\n\n${promptAbordagem}`
-      : promptBase;
+    const promptSistema = selecionarTemplatePrompt(especialidade, modelo);
 
     const resposta = await openai.chat.completions.create({
       model: "gpt-4o-mini",
@@ -68,20 +52,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ erro: "A IA não retornou resposta" }, { status: 500 });
     }
 
-    const dap = JSON.parse(conteudo) as { dados?: string; avaliacao?: string; plano?: string };
-
-    if (sessaoId && abordagemResolvida) {
-      await prisma.prontuario.updateMany({
-        where: { sessaoId, profissionalId },
-        data: { abordagemUtilizada: abordagemResolvida },
-      });
-    }
+    const json = JSON.parse(conteudo) as Record<string, string>;
 
     return NextResponse.json({
-      dados: dap.dados ?? "",
-      avaliacao: dap.avaliacao ?? "",
-      plano: dap.plano ?? "",
-      abordagemUtilizada: abordagemResolvida,
+      dados: json.dados ?? "",
+      avaliacao: json.avaliacao ?? "",
+      plano: json.plano ?? "",
+      comportamento: json.comportamento ?? "",
+      intervencao: json.intervencao ?? "",
+      resposta: json.resposta ?? "",
+      subjetivo: json.subjetivo ?? "",
+      objetivo: json.objetivo ?? "",
+      evolucaoLivre: json.evolucaoLivre ?? "",
     });
   } catch (error) {
     console.error("Erro ao gerar resumo:", error);

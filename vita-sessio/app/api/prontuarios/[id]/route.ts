@@ -11,6 +11,13 @@ const esquemaAtualizacao = z.object({
   transcricao: z.string().optional(),
   geradoPorIA: z.boolean().optional(),
   abordagemUtilizada: z.string().optional().nullable(),
+  modeloUsado: z.enum(["DAP", "BIRP", "SOAP", "livre"]).optional(),
+  comportamento: z.string().optional(),
+  intervencao: z.string().optional(),
+  resposta: z.string().optional(),
+  subjetivo: z.string().optional(),
+  objetivo: z.string().optional(),
+  evolucaoLivre: z.string().optional(),
 });
 
 type Params = { params: Promise<{ id: string }> };
@@ -73,7 +80,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       );
     }
 
-    const { dados, avaliacao, plano, transcricao, geradoPorIA, abordagemUtilizada } = resultado.data;
+    const { dados, avaliacao, plano, transcricao, geradoPorIA, abordagemUtilizada, modeloUsado, comportamento, intervencao, resposta, subjetivo, objetivo, evolucaoLivre } = resultado.data;
 
     const prontuario = await prisma.prontuario.update({
       where: { id },
@@ -84,6 +91,13 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         ...(transcricao !== undefined && { transcricao }),
         ...(geradoPorIA !== undefined && { geradoPorIA }),
         ...(abordagemUtilizada !== undefined && { abordagemUtilizada }),
+        ...(modeloUsado !== undefined && { modeloUsado }),
+        ...(comportamento !== undefined && { comportamento }),
+        ...(intervencao !== undefined && { intervencao }),
+        ...(resposta !== undefined && { resposta }),
+        ...(subjetivo !== undefined && { subjetivo }),
+        ...(objetivo !== undefined && { objetivo }),
+        ...(evolucaoLivre !== undefined && { evolucaoLivre }),
       },
     });
 

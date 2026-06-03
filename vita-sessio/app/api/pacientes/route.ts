@@ -48,6 +48,7 @@ export async function GET(req: NextRequest) {
         telefone: true,
         email: true,
         dataNascimento: true,
+        valorSessao: true,
         criadoEm: true,
       },
       orderBy: { nome: "asc" },

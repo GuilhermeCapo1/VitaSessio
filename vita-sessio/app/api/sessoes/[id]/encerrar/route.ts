@@ -1,22 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { obterProfissionalId } from "@/lib/auth-api";
-import { iniciarTranscricaoDiarizada } from "@/lib/assemblyai";
+import { transcreverComDiarizacao } from "@/lib/assemblyai";
 
 type Params = { params: Promise<{ id: string }> };
 
 export async function POST(req: NextRequest, { params }: Params) {
+  const { id } = await params;
+
   try {
     const profissionalId = await obterProfissionalId(req);
     if (!profissionalId) {
       return NextResponse.json({ erro: "Não autenticado" }, { status: 401 });
     }
 
-    const { id } = await params;
-
     const sessao = await prisma.sessao.findFirst({
       where: { id, profissionalId, arquivado: false },
-      select: { id: true, sessaoIniciada: true },
+      select: { id: true, pacienteId: true, sessaoIniciada: true },
     });
     if (!sessao) {
       return NextResponse.json({ erro: "Sessão não encontrada" }, { status: 404 });
@@ -43,27 +43,41 @@ export async function POST(req: NextRequest, { params }: Params) {
       );
     }
 
-    const arrayBuffer = await audioFile.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-
-    const transcriptId = await iniciarTranscricaoDiarizada(buffer, audioFile.name);
+    const buffer = Buffer.from(await audioFile.arrayBuffer());
 
     await prisma.sessao.update({
       where: { id },
       data: {
         sessaoEncerradaEm: new Date(),
-        assemblyTranscriptId: transcriptId,
         transcricaoStatus: "processando",
       },
     });
 
-    return NextResponse.json({
-      transcriptId,
-      mensagem:
-        "Transcrição em andamento. Você será notificada quando estiver pronta.",
-    });
+    const transcricao = await transcreverComDiarizacao(buffer, audioFile.name);
+
+    await prisma.$transaction([
+      prisma.prontuario.upsert({
+        where: { sessaoId: id },
+        create: {
+          sessaoId: id,
+          profissionalId,
+          pacienteId: sessao.pacienteId,
+          transcricao,
+        },
+        update: { transcricao },
+      }),
+      prisma.sessao.update({
+        where: { id },
+        data: { transcricaoStatus: "concluido" },
+      }),
+    ]);
+
+    return NextResponse.json({ transcricao, mensagem: "Sessão encerrada e transcrição concluída." });
   } catch (error) {
     console.error("[SESSAO_ENCERRAR] Erro:", error);
+    await prisma.sessao
+      .update({ where: { id }, data: { transcricaoStatus: "erro" } })
+      .catch(() => null);
     return NextResponse.json(
       { erro: "Erro interno ao encerrar sessão" },
       { status: 500 }

@@ -30,6 +30,10 @@ type Paciente = {
   contatoEmergenciaTelefone: string | null;
   contatoEmergenciaRelacao: string | null;
   planoSaude: string | null;
+  valorSessao: string | number | null;
+  modeloProntuario: string | null;
+  consentimentoGravacao: boolean;
+  consentimentoGravacaoDataEm: string | null;
   criadoEm: string;
 };
 
@@ -98,6 +102,30 @@ const PERFIS_ANAMNESE = [
   { valor: "crianca", rotulo: "Criança" },
 ] as const;
 
+const MOTIVOS_ENCERRAMENTO: Record<string, string> = {
+  alta: "Alta terapêutica",
+  transferencia: "Transferência",
+  interrupcao: "Interrupção",
+  outro: "Outro",
+};
+
+type PlanoTerapeutico = {
+  id: string;
+  hipoteses: string | null;
+  objetivos: string | null;
+  abordagem: string | null;
+  frequencia: string | null;
+};
+
+type EncerramentoCaso = {
+  id: string;
+  motivo: "alta" | "transferencia" | "interrupcao" | "outro" | null;
+  resumoProcesso: string | null;
+  evolucaoGeral: string | null;
+  encaminhamentos: string | null;
+  dataEncerramento: string | null;
+};
+
 function AutoTextareaSimples({
   valor,
   onChange,
@@ -147,7 +175,10 @@ export default function PaginaDetalhesPaciente() {
     contatoEmergenciaTelefone: "",
     contatoEmergenciaRelacao: "",
     planoSaude: "",
+    valorSessao: "",
+    consentimentoGravacao: false,
   });
+  const [profissional, setProfissional] = useState<{ valorSessaoPadrao: string | number } | null>(null);
 
   // Medicamentos
   const [medicamentos, setMedicamentos] = useState<Medicamento[]>([]);
@@ -169,6 +200,23 @@ export default function PaginaDetalhesPaciente() {
     habitosVida: null,
   });
 
+  // Modelo de prontuário
+  const [modeloProntuario, setModeloProntuario] = useState("DAP");
+
+  // Plano terapêutico
+  const [planoTerapeutico, setPlanoTerapeutico] = useState<PlanoTerapeutico | null>(null);
+  const [editandoPlano, setEditandoPlano] = useState(false);
+  const [salvandoPlano, setSalvandoPlano] = useState(false);
+  const [feedbackPlano, setFeedbackPlano] = useState<"sucesso" | "erro" | null>(null);
+  const [dadosPlano, setDadosPlano] = useState({ hipoteses: "", objetivos: "", abordagem: "", frequencia: "" });
+
+  // Encerramento de caso
+  const [encerramentoCaso, setEncerramentoCaso] = useState<EncerramentoCaso | null>(null);
+  const [editandoEncerramento, setEditandoEncerramento] = useState(false);
+  const [salvandoEncerramento, setSalvandoEncerramento] = useState(false);
+  const [feedbackEncerramento, setFeedbackEncerramento] = useState<"sucesso" | "erro" | null>(null);
+  const [dadosEncerramento, setDadosEncerramento] = useState({ motivo: "", resumoProcesso: "", evolucaoGeral: "", encaminhamentos: "", dataEncerramento: "" });
+
   // Resumo IA
   const [resumoIA, setResumoIA] = useState<string | null>(null);
   const [gerandoResumo, setGerandoResumo] = useState(false);
@@ -185,7 +233,7 @@ export default function PaginaDetalhesPaciente() {
     async function carregar() {
       const headers = await obterHeadersAuth();
 
-      const [respPaciente, respSessoes, respProntuarios, respMeds, respAnamnese, respPacotes] =
+      const [respPaciente, respSessoes, respProntuarios, respMeds, respAnamnese, respPacotes, respPlano, respEncerramento, respProfissional] =
         await Promise.all([
           fetch(`/api/pacientes/${id}`, { headers }),
           fetch(`/api/sessoes?pacienteId=${id}`, { headers }),
@@ -193,16 +241,22 @@ export default function PaginaDetalhesPaciente() {
           fetch(`/api/medicamentos?pacienteId=${id}`, { headers }),
           fetch(`/api/anamnese?pacienteId=${id}`, { headers }),
           fetch(`/api/pacotes?pacienteId=${id}`, { headers }),
+          fetch(`/api/plano-terapeutico?pacienteId=${id}`, { headers }),
+          fetch(`/api/encerramento-caso?pacienteId=${id}`, { headers }),
+          fetch("/api/profissionais/eu", { headers }),
         ]);
 
       if (respPaciente.ok) {
         const p = await respPaciente.json();
         setPaciente(p);
+        setModeloProntuario(p.modeloProntuario ?? "DAP");
         setDadosEmergencia({
           contatoEmergenciaNome: p.contatoEmergenciaNome ?? "",
           contatoEmergenciaTelefone: p.contatoEmergenciaTelefone ?? "",
           contatoEmergenciaRelacao: p.contatoEmergenciaRelacao ?? "",
           planoSaude: p.planoSaude ?? "",
+          valorSessao: p.valorSessao != null ? String(parseFloat(String(p.valorSessao)).toFixed(2)) : "",
+          consentimentoGravacao: p.consentimentoGravacao ?? false,
         });
       } else {
         roteador.push("/pacientes");
@@ -221,6 +275,28 @@ export default function PaginaDetalhesPaciente() {
           historicoClinico: a.historicoClinico,
           historicoFamiliar: a.historicoFamiliar,
           habitosVida: a.habitosVida,
+        });
+      }
+      if (respPlano.ok) {
+        const pl = await respPlano.json();
+        setPlanoTerapeutico(pl);
+        setDadosPlano({
+          hipoteses: pl.hipoteses ?? "",
+          objetivos: pl.objetivos ?? "",
+          abordagem: pl.abordagem ?? "",
+          frequencia: pl.frequencia ?? "",
+        });
+      }
+      if (respProfissional.ok) setProfissional(await respProfissional.json());
+      if (respEncerramento.ok) {
+        const enc = await respEncerramento.json();
+        setEncerramentoCaso(enc);
+        setDadosEncerramento({
+          motivo: enc.motivo ?? "",
+          resumoProcesso: enc.resumoProcesso ?? "",
+          evolucaoGeral: enc.evolucaoGeral ?? "",
+          encaminhamentos: enc.encaminhamentos ?? "",
+          dataEncerramento: enc.dataEncerramento ? enc.dataEncerramento.slice(0, 10) : "",
         });
       }
       setCarregando(false);
@@ -250,6 +326,84 @@ export default function PaginaDetalhesPaciente() {
       setEditandoInfo(false);
     }
     setSalvandoInfo(false);
+  }
+
+  async function aoAlterarModeloProntuario(novoModelo: string) {
+    setModeloProntuario(novoModelo);
+    const headers = await obterHeadersAuth();
+    await fetch(`/api/pacientes/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: JSON.stringify({ modeloProntuario: novoModelo }),
+    });
+  }
+
+  async function aoSalvarPlano() {
+    setSalvandoPlano(true);
+    setFeedbackPlano(null);
+    const headers = await obterHeadersAuth();
+    const resp = await fetch("/api/plano-terapeutico", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: JSON.stringify({
+        pacienteId: id,
+        hipoteses: dadosPlano.hipoteses || null,
+        objetivos: dadosPlano.objetivos || null,
+        abordagem: dadosPlano.abordagem || null,
+        frequencia: dadosPlano.frequencia || null,
+      }),
+    });
+    if (resp.ok) {
+      const salvo = await resp.json();
+      setPlanoTerapeutico(salvo);
+      setDadosPlano({
+        hipoteses: salvo.hipoteses ?? "",
+        objetivos: salvo.objetivos ?? "",
+        abordagem: salvo.abordagem ?? "",
+        frequencia: salvo.frequencia ?? "",
+      });
+      setFeedbackPlano("sucesso");
+      setEditandoPlano(false);
+      setTimeout(() => setFeedbackPlano(null), 3000);
+    } else {
+      setFeedbackPlano("erro");
+    }
+    setSalvandoPlano(false);
+  }
+
+  async function aoSalvarEncerramento() {
+    setSalvandoEncerramento(true);
+    setFeedbackEncerramento(null);
+    const headers = await obterHeadersAuth();
+    const resp = await fetch("/api/encerramento-caso", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: JSON.stringify({
+        pacienteId: id,
+        motivo: dadosEncerramento.motivo || undefined,
+        resumoProcesso: dadosEncerramento.resumoProcesso || null,
+        evolucaoGeral: dadosEncerramento.evolucaoGeral || null,
+        encaminhamentos: dadosEncerramento.encaminhamentos || null,
+        dataEncerramento: dadosEncerramento.dataEncerramento || null,
+      }),
+    });
+    if (resp.ok) {
+      const salvo = await resp.json();
+      setEncerramentoCaso(salvo);
+      setDadosEncerramento({
+        motivo: salvo.motivo ?? "",
+        resumoProcesso: salvo.resumoProcesso ?? "",
+        evolucaoGeral: salvo.evolucaoGeral ?? "",
+        encaminhamentos: salvo.encaminhamentos ?? "",
+        dataEncerramento: salvo.dataEncerramento ? salvo.dataEncerramento.slice(0, 10) : "",
+      });
+      setFeedbackEncerramento("sucesso");
+      setEditandoEncerramento(false);
+      setTimeout(() => setFeedbackEncerramento(null), 3000);
+    } else {
+      setFeedbackEncerramento("erro");
+    }
+    setSalvandoEncerramento(false);
   }
 
   async function aoInativarMedicamento(medId: string) {
@@ -556,7 +710,32 @@ export default function PaginaDetalhesPaciente() {
                   className="w-full h-9 px-3 text-sm border border-[#D4C5C0] rounded-md focus:outline-none focus:border-[#C9847A] bg-white"
                 />
               </div>
+              <div>
+                <label className="text-xs text-[#1E2A3A]/40 block mb-1">Valor por sessão (R$)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={dadosEmergencia.valorSessao}
+                  onChange={(e) =>
+                    setDadosEmergencia((p) => ({ ...p, valorSessao: e.target.value }))
+                  }
+                  placeholder={`Padrão: R$ ${parseFloat(String(profissional?.valorSessaoPadrao ?? 0)).toFixed(2)}`}
+                  className="w-full h-9 px-3 text-sm border border-[#D4C5C0] rounded-md focus:outline-none focus:border-[#C9847A] bg-white"
+                />
+              </div>
             </div>
+            <label className="flex items-center gap-2 cursor-pointer pt-1">
+              <input
+                type="checkbox"
+                checked={dadosEmergencia.consentimentoGravacao}
+                onChange={(e) =>
+                  setDadosEmergencia((p) => ({ ...p, consentimentoGravacao: e.target.checked }))
+                }
+                className="w-4 h-4 accent-[#C9847A]"
+              />
+              <span className="text-xs text-[#1E2A3A]/70">Paciente autorizou gravação das sessões</span>
+            </label>
             <div className="flex gap-2 pt-1">
               <button
                 onClick={aoSalvarInfoAdicionais}
@@ -574,32 +753,74 @@ export default function PaginaDetalhesPaciente() {
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <InfoItem
-              icone={<Phone size={15} />}
-              label="Contato de emergência"
-              valor={
-                paciente.contatoEmergenciaNome
-                  ? `${paciente.contatoEmergenciaNome}${
-                      paciente.contatoEmergenciaRelacao
-                        ? ` (${paciente.contatoEmergenciaRelacao})`
-                        : ""
-                    }`
-                  : "—"
-              }
-            />
-            <InfoItem
-              icone={<Phone size={15} />}
-              label="Telefone de emergência"
-              valor={paciente.contatoEmergenciaTelefone ?? "—"}
-            />
-            <InfoItem
-              icone={<FileText size={15} />}
-              label="Plano de saúde"
-              valor={paciente.planoSaude ?? "—"}
-            />
-          </div>
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <InfoItem
+                icone={<Phone size={15} />}
+                label="Contato de emergência"
+                valor={
+                  paciente.contatoEmergenciaNome
+                    ? `${paciente.contatoEmergenciaNome}${
+                        paciente.contatoEmergenciaRelacao
+                          ? ` (${paciente.contatoEmergenciaRelacao})`
+                          : ""
+                      }`
+                    : "—"
+                }
+              />
+              <InfoItem
+                icone={<Phone size={15} />}
+                label="Telefone de emergência"
+                valor={paciente.contatoEmergenciaTelefone ?? "—"}
+              />
+              <InfoItem
+                icone={<FileText size={15} />}
+                label="Plano de saúde"
+                valor={paciente.planoSaude ?? "—"}
+              />
+              {paciente.valorSessao != null && (
+                <InfoItem
+                  icone={<FileText size={15} />}
+                  label="Valor por sessão"
+                  valor={`R$ ${parseFloat(String(paciente.valorSessao)).toFixed(2).replace(".", ",")}`}
+                />
+              )}
+            </div>
+            <div className="mt-4 pt-4 border-t border-[#D4C5C0]/40">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-medium text-[#1E2A3A]/70">Gravação autorizada</p>
+                  {paciente.consentimentoGravacaoDataEm && (
+                    <p className="text-xs text-[#1E2A3A]/40">
+                      Autorizado em {new Date(paciente.consentimentoGravacaoDataEm).toLocaleDateString("pt-BR")}
+                    </p>
+                  )}
+                </div>
+                <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
+                  paciente.consentimentoGravacao
+                    ? "bg-[#E8F5F0] text-[#2E7D5E]"
+                    : "bg-[#F5F5F5] text-[#1E2A3A]/50"
+                }`}>
+                  {paciente.consentimentoGravacao ? "Sim" : "Não"}
+                </span>
+              </div>
+            </div>
+          </>
         )}
+
+        <div className="mt-4 pt-4 border-t border-[#D4C5C0]/40 flex items-center gap-3">
+          <span className="text-xs text-[#1E2A3A]/40">Modelo de prontuário:</span>
+          <select
+            value={modeloProntuario}
+            onChange={(e) => aoAlterarModeloProntuario(e.target.value)}
+            className="h-8 px-2.5 text-xs border border-[#D4C5C0] rounded-md focus:outline-none focus:border-[#C9847A] bg-white text-[#1E2A3A]"
+          >
+            <option value="DAP">DAP</option>
+            <option value="BIRP">BIRP</option>
+            <option value="SOAP">SOAP</option>
+            <option value="livre">Livre</option>
+          </select>
+        </div>
       </section>
 
       {/* Medicamentos em uso */}
@@ -862,6 +1083,247 @@ export default function PaginaDetalhesPaciente() {
         )}
       </section>
 
+
+      {/* Plano Terapêutico */}
+      <section className="bg-white border border-[#D4C5C0]/60 rounded-lg p-6 mb-6">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-xs font-semibold tracking-widest uppercase text-[#1E2A3A]/40">
+            Plano Terapêutico
+          </h2>
+          {planoTerapeutico && !editandoPlano && (
+            <button
+              onClick={() => setEditandoPlano(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-[#D4C5C0] text-[#1E2A3A]/60 rounded-md hover:border-[#1E2A3A]/40 hover:text-[#1E2A3A] transition-all"
+            >
+              <Pencil size={12} />
+              Editar
+            </button>
+          )}
+          {editandoPlano && (
+            <button
+              onClick={() => setEditandoPlano(false)}
+              className="text-[#1E2A3A]/40 hover:text-[#1E2A3A] transition-colors"
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+
+        {!planoTerapeutico && !editandoPlano ? (
+          <div className="flex flex-col items-start gap-3">
+            <EstadoVazio mensagem="Nenhum plano terapêutico registrado" />
+            <button
+              onClick={() => setEditandoPlano(true)}
+              className="flex items-center gap-1.5 px-4 py-2 bg-[#1E2A3A] hover:bg-[#2a3a4f] text-white rounded-md text-xs font-medium transition-colors"
+            >
+              <Plus size={13} />
+              Criar plano
+            </button>
+          </div>
+        ) : editandoPlano ? (
+          <div className="space-y-4">
+            <CampoAnamnese
+              label="Hipóteses diagnósticas"
+              valor={dadosPlano.hipoteses}
+              onChange={(v) => setDadosPlano((p) => ({ ...p, hipoteses: v }))}
+              placeholder="Hipóteses clínicas em consideração..."
+            />
+            <CampoAnamnese
+              label="Objetivos terapêuticos"
+              valor={dadosPlano.objetivos}
+              onChange={(v) => setDadosPlano((p) => ({ ...p, objetivos: v }))}
+              placeholder="Metas a serem alcançadas no processo..."
+            />
+            <CampoAnamnese
+              label="Abordagem"
+              valor={dadosPlano.abordagem}
+              onChange={(v) => setDadosPlano((p) => ({ ...p, abordagem: v }))}
+              placeholder="Abordagem teórica e técnicas utilizadas..."
+            />
+            <CampoAnamnese
+              label="Frequência"
+              valor={dadosPlano.frequencia}
+              onChange={(v) => setDadosPlano((p) => ({ ...p, frequencia: v }))}
+              placeholder="Ex: semanal, quinzenal..."
+            />
+            <div className="flex items-center gap-3 pt-1">
+              <button
+                onClick={aoSalvarPlano}
+                disabled={salvandoPlano}
+                className="px-4 py-2 bg-[#C9847A] hover:bg-[#B5706A] text-white rounded-md text-xs font-medium transition-all disabled:opacity-50"
+              >
+                {salvandoPlano ? "Salvando..." : "Salvar plano"}
+              </button>
+              <button
+                onClick={() => setEditandoPlano(false)}
+                className="px-4 py-2 border border-[#D4C5C0] text-[#1E2A3A]/60 rounded-md text-xs hover:text-[#1E2A3A] transition-colors"
+              >
+                Cancelar
+              </button>
+              {feedbackPlano === "sucesso" && (
+                <span className="text-xs text-[#2E7D5E]">Salvo com sucesso</span>
+              )}
+              {feedbackPlano === "erro" && (
+                <span className="text-xs text-[#C0392B]">Erro ao salvar</span>
+              )}
+            </div>
+          </div>
+        ) : (
+          planoTerapeutico && (
+            <div className="space-y-4">
+              {planoTerapeutico.hipoteses && (
+                <CampoAnamneseLeitura label="Hipóteses diagnósticas" valor={planoTerapeutico.hipoteses} />
+              )}
+              {planoTerapeutico.objetivos && (
+                <CampoAnamneseLeitura label="Objetivos terapêuticos" valor={planoTerapeutico.objetivos} />
+              )}
+              {planoTerapeutico.abordagem && (
+                <CampoAnamneseLeitura label="Abordagem" valor={planoTerapeutico.abordagem} />
+              )}
+              {planoTerapeutico.frequencia && (
+                <CampoAnamneseLeitura label="Frequência" valor={planoTerapeutico.frequencia} />
+              )}
+              {!planoTerapeutico.hipoteses && !planoTerapeutico.objetivos && !planoTerapeutico.abordagem && !planoTerapeutico.frequencia && (
+                <p className="text-sm text-[#1E2A3A]/35 italic">Nenhum campo preenchido ainda.</p>
+              )}
+            </div>
+          )
+        )}
+      </section>
+
+      {/* Encerramento do Caso */}
+      <section className="bg-white border border-[#D4C5C0]/60 rounded-lg p-6 mb-6">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-xs font-semibold tracking-widest uppercase text-[#1E2A3A]/40">
+            Encerramento do Caso
+          </h2>
+          {encerramentoCaso && !editandoEncerramento && (
+            <button
+              onClick={() => setEditandoEncerramento(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs border border-[#D4C5C0] text-[#1E2A3A]/60 rounded-md hover:border-[#1E2A3A]/40 hover:text-[#1E2A3A] transition-all"
+            >
+              <Pencil size={12} />
+              Editar
+            </button>
+          )}
+          {editandoEncerramento && (
+            <button
+              onClick={() => setEditandoEncerramento(false)}
+              className="text-[#1E2A3A]/40 hover:text-[#1E2A3A] transition-colors"
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+
+        {!encerramentoCaso && !editandoEncerramento ? (
+          <div className="flex flex-col items-start gap-3">
+            <EstadoVazio mensagem="Caso em andamento" />
+            <button
+              onClick={() => setEditandoEncerramento(true)}
+              className="flex items-center gap-1.5 px-4 py-2 bg-[#1E2A3A] hover:bg-[#2a3a4f] text-white rounded-md text-xs font-medium transition-colors"
+            >
+              <Plus size={13} />
+              Registrar encerramento
+            </button>
+          </div>
+        ) : editandoEncerramento ? (
+          <div className="space-y-4">
+            <div>
+              <label className="text-xs font-medium text-[#1E2A3A]/50 block mb-1.5">Motivo do encerramento</label>
+              <select
+                value={dadosEncerramento.motivo}
+                onChange={(e) => setDadosEncerramento((p) => ({ ...p, motivo: e.target.value }))}
+                className="w-full h-9 px-3 text-sm border border-[#D4C5C0] rounded-md focus:outline-none focus:border-[#C9847A] bg-white text-[#1E2A3A]"
+              >
+                <option value="">Selecionar...</option>
+                <option value="alta">Alta terapêutica</option>
+                <option value="transferencia">Transferência</option>
+                <option value="interrupcao">Interrupção</option>
+                <option value="outro">Outro</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-medium text-[#1E2A3A]/50 block mb-1.5">Data de encerramento</label>
+              <input
+                type="date"
+                value={dadosEncerramento.dataEncerramento}
+                onChange={(e) => setDadosEncerramento((p) => ({ ...p, dataEncerramento: e.target.value }))}
+                className="h-9 px-3 text-sm border border-[#D4C5C0] rounded-md focus:outline-none focus:border-[#C9847A] bg-white text-[#1E2A3A]"
+              />
+            </div>
+            <CampoAnamnese
+              label="Resumo do processo"
+              valor={dadosEncerramento.resumoProcesso}
+              onChange={(v) => setDadosEncerramento((p) => ({ ...p, resumoProcesso: v }))}
+              placeholder="Síntese da evolução do paciente ao longo do processo..."
+            />
+            <CampoAnamnese
+              label="Evolução geral"
+              valor={dadosEncerramento.evolucaoGeral}
+              onChange={(v) => setDadosEncerramento((p) => ({ ...p, evolucaoGeral: v }))}
+              placeholder="Progressos, mudanças observadas, objetivos alcançados..."
+            />
+            <CampoAnamnese
+              label="Encaminhamentos"
+              valor={dadosEncerramento.encaminhamentos}
+              onChange={(v) => setDadosEncerramento((p) => ({ ...p, encaminhamentos: v }))}
+              placeholder="Encaminhamentos realizados, orientações finais..."
+            />
+            <div className="flex items-center gap-3 pt-1">
+              <button
+                onClick={aoSalvarEncerramento}
+                disabled={salvandoEncerramento}
+                className="px-4 py-2 bg-[#C9847A] hover:bg-[#B5706A] text-white rounded-md text-xs font-medium transition-all disabled:opacity-50"
+              >
+                {salvandoEncerramento ? "Salvando..." : "Salvar encerramento"}
+              </button>
+              <button
+                onClick={() => setEditandoEncerramento(false)}
+                className="px-4 py-2 border border-[#D4C5C0] text-[#1E2A3A]/60 rounded-md text-xs hover:text-[#1E2A3A] transition-colors"
+              >
+                Cancelar
+              </button>
+              {feedbackEncerramento === "sucesso" && (
+                <span className="text-xs text-[#2E7D5E]">Salvo com sucesso</span>
+              )}
+              {feedbackEncerramento === "erro" && (
+                <span className="text-xs text-[#C0392B]">Erro ao salvar</span>
+              )}
+            </div>
+          </div>
+        ) : (
+          encerramentoCaso && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap gap-6">
+                {encerramentoCaso.motivo && (
+                  <div>
+                    <p className="text-xs font-medium text-[#1E2A3A]/40 mb-1">Motivo</p>
+                    <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-[#1E2A3A]/8 text-[#1E2A3A]/60">
+                      {MOTIVOS_ENCERRAMENTO[encerramentoCaso.motivo] ?? encerramentoCaso.motivo}
+                    </span>
+                  </div>
+                )}
+                {encerramentoCaso.dataEncerramento && (
+                  <div>
+                    <p className="text-xs font-medium text-[#1E2A3A]/40 mb-1">Data</p>
+                    <p className="text-sm text-[#1E2A3A]/80">{formatarData(encerramentoCaso.dataEncerramento)}</p>
+                  </div>
+                )}
+              </div>
+              {encerramentoCaso.resumoProcesso && (
+                <CampoAnamneseLeitura label="Resumo do processo" valor={encerramentoCaso.resumoProcesso} />
+              )}
+              {encerramentoCaso.evolucaoGeral && (
+                <CampoAnamneseLeitura label="Evolução geral" valor={encerramentoCaso.evolucaoGeral} />
+              )}
+              {encerramentoCaso.encaminhamentos && (
+                <CampoAnamneseLeitura label="Encaminhamentos" valor={encerramentoCaso.encaminhamentos} />
+              )}
+            </div>
+          )
+        )}
+      </section>
 
       {/* Evolução Clínica (Resumo IA) */}
       <section className="bg-white border border-[#D4C5C0]/60 rounded-lg p-6 mb-6">
