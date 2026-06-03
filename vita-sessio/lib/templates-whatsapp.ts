@@ -63,6 +63,40 @@ Lembrete: você tem uma consulta amanhã com ${dados.nomeProfissional}.
 Até amanhã! 😊`;
 }
 
+export function mensagemResumoDia(dados: {
+  nomeProfissional: string;
+  data: Date;
+  sessoes: Array<{ hora: string; paciente: string; status: string }>;
+}): string {
+  const dataFormatada = dados.data.toLocaleDateString("pt-BR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "America/Sao_Paulo",
+  });
+
+  const statusLabel: Record<string, string> = {
+    agendada: "📅",
+    realizada: "✅",
+    cancelada: "❌",
+    falta: "⚠️",
+  };
+
+  const linhasSessoes = dados.sessoes
+    .map((s) => `${statusLabel[s.status] ?? "•"} ${s.hora} — ${s.paciente}`)
+    .join("\n");
+
+  return `Bom dia, ${dados.nomeProfissional.split(" ")[0]}! ☀️
+
+Aqui está o resumo da sua agenda de hoje (${dataFormatada}):
+
+${linhasSessoes}
+
+Total: ${dados.sessoes.length} sessão(ões) agendada(s).
+
+Tenha um ótimo dia! 💙`;
+}
+
 export function mensagemLembrete1h(dados: {
   nomePaciente: string;
   nomeProfissional: string;

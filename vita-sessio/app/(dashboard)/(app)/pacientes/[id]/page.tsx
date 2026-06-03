@@ -13,6 +13,9 @@ import {
   Archive,
   Plus,
   X,
+  Sparkles,
+  Copy,
+  Check,
 } from "lucide-react";
 import { obterHeadersAuth } from "@/lib/auth-client";
 
@@ -64,6 +67,15 @@ type Anamnese = {
   historicoClinico: string | null;
   historicoFamiliar: string | null;
   habitosVida: string | null;
+};
+
+type Pacote = {
+  id: string;
+  nome: string;
+  totalSessoes: number;
+  sessoesUsadas: number;
+  valorTotal: string | number;
+  status: string;
 };
 
 const ROTULO_STATUS: Record<string, string> = {
@@ -157,17 +169,30 @@ export default function PaginaDetalhesPaciente() {
     habitosVida: null,
   });
 
+  // Resumo IA
+  const [resumoIA, setResumoIA] = useState<string | null>(null);
+  const [gerandoResumo, setGerandoResumo] = useState(false);
+  const [copiadoResumo, setCopiadoResumo] = useState(false);
+
+  // Pacotes
+  const [pacotes, setPacotes] = useState<Pacote[]>([]);
+  const [adicionandoPacote, setAdicionandoPacote] = useState(false);
+  const [novoPacote, setNovoPacote] = useState({ nome: "", totalSessoes: "10", valorTotal: "" });
+  const [salvandoPacote, setSalvandoPacote] = useState(false);
+  const [registrandoSessao, setRegistrandoSessao] = useState<string | null>(null);
+
   useEffect(() => {
     async function carregar() {
       const headers = await obterHeadersAuth();
 
-      const [respPaciente, respSessoes, respProntuarios, respMeds, respAnamnese] =
+      const [respPaciente, respSessoes, respProntuarios, respMeds, respAnamnese, respPacotes] =
         await Promise.all([
           fetch(`/api/pacientes/${id}`, { headers }),
           fetch(`/api/sessoes?pacienteId=${id}`, { headers }),
           fetch(`/api/prontuarios?pacienteId=${id}`, { headers }),
           fetch(`/api/medicamentos?pacienteId=${id}`, { headers }),
           fetch(`/api/anamnese?pacienteId=${id}`, { headers }),
+          fetch(`/api/pacotes?pacienteId=${id}`, { headers }),
         ]);
 
       if (respPaciente.ok) {
@@ -185,6 +210,7 @@ export default function PaginaDetalhesPaciente() {
       if (respSessoes.ok) setSessoes(await respSessoes.json());
       if (respProntuarios.ok) setProntuarios(await respProntuarios.json());
       if (respMeds.ok) setMedicamentos(await respMeds.json());
+      if (respPacotes.ok) setPacotes(await respPacotes.json());
       if (respAnamnese.ok) {
         const a = await respAnamnese.json();
         setAnamnese(a);
@@ -299,6 +325,74 @@ export default function PaginaDetalhesPaciente() {
       setFeedbackAnamnese("erro");
     }
     setSalvandoAnamnese(false);
+  }
+
+  async function aoGerarResumoIA() {
+    setGerandoResumo(true);
+    const headers = await obterHeadersAuth();
+    const resp = await fetch(`/api/pacientes/${id}/resumo`, {
+      method: "POST",
+      headers,
+    });
+    if (resp.ok) {
+      const { resumo } = await resp.json();
+      setResumoIA(resumo);
+    }
+    setGerandoResumo(false);
+  }
+
+  async function aoCopiarResumo() {
+    if (!resumoIA) return;
+    await navigator.clipboard.writeText(resumoIA);
+    setCopiadoResumo(true);
+    setTimeout(() => setCopiadoResumo(false), 2500);
+  }
+
+  async function aoAdicionarPacote() {
+    if (!novoPacote.nome.trim() || !novoPacote.valorTotal) return;
+    setSalvandoPacote(true);
+    const headers = await obterHeadersAuth();
+    const resp = await fetch("/api/pacotes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: JSON.stringify({
+        pacienteId: id,
+        nome: novoPacote.nome,
+        totalSessoes: parseInt(novoPacote.totalSessoes),
+        valorTotal: parseFloat(novoPacote.valorTotal),
+      }),
+    });
+    if (resp.ok) {
+      const criado = await resp.json();
+      setPacotes((prev) => [criado, ...prev]);
+      setNovoPacote({ nome: "", totalSessoes: "10", valorTotal: "" });
+      setAdicionandoPacote(false);
+    }
+    setSalvandoPacote(false);
+  }
+
+  async function aoRegistrarSessaoPacote(pacote: Pacote) {
+    setRegistrandoSessao(pacote.id);
+    const headers = await obterHeadersAuth();
+    const resp = await fetch(`/api/pacotes/${pacote.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: JSON.stringify({ sessoesUsadas: pacote.sessoesUsadas + 1 }),
+    });
+    if (resp.ok) {
+      const atualizado = await resp.json();
+      setPacotes((prev) => prev.map((p) => (p.id === pacote.id ? atualizado : p)));
+    }
+    setRegistrandoSessao(null);
+  }
+
+  async function aoCancelarPacote(pacoteId: string) {
+    if (!confirm("Cancelar este pacote?")) return;
+    const headers = await obterHeadersAuth();
+    const resp = await fetch(`/api/pacotes/${pacoteId}`, { method: "DELETE", headers });
+    if (resp.ok) {
+      setPacotes((prev) => prev.filter((p) => p.id !== pacoteId));
+    }
   }
 
   function formatarData(iso: string | null): string {
@@ -768,6 +862,189 @@ export default function PaginaDetalhesPaciente() {
         )}
       </section>
 
+
+      {/* Evolução Clínica (Resumo IA) */}
+      <section className="bg-white border border-[#D4C5C0]/60 rounded-lg p-6 mb-6">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-xs font-semibold tracking-widest uppercase text-[#1E2A3A]/40">
+            Evolução Clínica
+          </h2>
+          <button
+            onClick={aoGerarResumoIA}
+            disabled={gerandoResumo}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#1E2A3A] hover:bg-[#2a3a4f] text-white rounded-md transition-colors disabled:opacity-50"
+          >
+            <Sparkles size={12} />
+            {gerandoResumo ? "Gerando..." : resumoIA ? "Gerar novamente" : "Gerar resumo com IA"}
+          </button>
+        </div>
+
+        {resumoIA ? (
+          <div>
+            <div className="bg-[#F7F4F2] border border-[#D4C5C0]/60 rounded-md p-4 text-sm text-[#1E2A3A]/80 leading-relaxed whitespace-pre-wrap mb-3">
+              {resumoIA}
+            </div>
+            <button
+              onClick={aoCopiarResumo}
+              className="flex items-center gap-1.5 text-xs text-[#1E2A3A]/50 hover:text-[#C9847A] transition-colors"
+            >
+              {copiadoResumo ? (
+                <>
+                  <Check size={12} className="text-emerald-600" />
+                  <span className="text-emerald-600">Copiado!</span>
+                </>
+              ) : (
+                <>
+                  <Copy size={12} />
+                  Copiar resumo
+                </>
+              )}
+            </button>
+          </div>
+        ) : (
+          <EstadoVazio mensagem="Clique em 'Gerar resumo com IA' para gerar um resumo clínico baseado nos prontuários." />
+        )}
+      </section>
+
+      {/* Pacotes */}
+      <section className="bg-white border border-[#D4C5C0]/60 rounded-lg p-6 mb-6">
+        <h2 className="text-xs font-semibold tracking-widest uppercase text-[#1E2A3A]/40 mb-4">
+          Pacotes de sessões
+        </h2>
+
+        {pacotes.length === 0 && !adicionandoPacote ? (
+          <EstadoVazio mensagem="Nenhum pacote ativo" />
+        ) : (
+          <div className="space-y-3 mb-3">
+            {pacotes.map((pacote) => {
+              const percentual = Math.min(
+                100,
+                Math.round((pacote.sessoesUsadas / pacote.totalSessoes) * 100)
+              );
+              const concluido = pacote.status === "concluido";
+              return (
+                <div
+                  key={pacote.id}
+                  className="border border-[#D4C5C0]/60 rounded-md p-4"
+                >
+                  <div className="flex items-start justify-between gap-3 mb-2">
+                    <div>
+                      <p className="text-sm font-medium text-[#1E2A3A]">{pacote.nome}</p>
+                      <p className="text-xs text-[#1E2A3A]/50 mt-0.5">
+                        {pacote.sessoesUsadas}/{pacote.totalSessoes} sessões ·{" "}
+                        R$ {parseFloat(String(pacote.valorTotal)).toFixed(2).replace(".", ",")}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      {concluido ? (
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                          Concluído
+                        </span>
+                      ) : (
+                        <button
+                          onClick={() => aoRegistrarSessaoPacote(pacote)}
+                          disabled={registrandoSessao === pacote.id}
+                          className="px-2.5 py-1 text-xs font-medium bg-[#C9847A]/10 text-[#C9847A] border border-[#C9847A]/30 rounded-md hover:bg-[#C9847A]/20 transition-colors disabled:opacity-50"
+                        >
+                          {registrandoSessao === pacote.id ? "..." : "+ Sessão"}
+                        </button>
+                      )}
+                      {!concluido && (
+                        <button
+                          onClick={() => aoCancelarPacote(pacote.id)}
+                          className="text-[#1E2A3A]/30 hover:text-red-500 transition-colors"
+                        >
+                          <X size={14} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="w-full bg-[#D4C5C0]/30 rounded-full h-1.5">
+                    <div
+                      className={`h-1.5 rounded-full transition-all ${
+                        concluido ? "bg-emerald-500" : "bg-[#C9847A]"
+                      }`}
+                      style={{ width: `${percentual}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {adicionandoPacote ? (
+          <div className="border border-[#D4C5C0] rounded-md p-4 space-y-3 bg-[#F7F4F2]">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-3">
+                <label className="text-xs text-[#1E2A3A]/40 block mb-1">
+                  Nome do pacote <span className="text-[#C9847A]">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={novoPacote.nome}
+                  onChange={(e) => setNovoPacote((p) => ({ ...p, nome: e.target.value }))}
+                  placeholder="Ex: Pacote mensal"
+                  className="w-full h-9 px-3 text-sm border border-[#D4C5C0] rounded-md focus:outline-none focus:border-[#C9847A] bg-white"
+                  autoFocus
+                />
+              </div>
+              <div>
+                <label className="text-xs text-[#1E2A3A]/40 block mb-1">
+                  Nº de sessões <span className="text-[#C9847A]">*</span>
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  value={novoPacote.totalSessoes}
+                  onChange={(e) => setNovoPacote((p) => ({ ...p, totalSessoes: e.target.value }))}
+                  className="w-full h-9 px-3 text-sm border border-[#D4C5C0] rounded-md focus:outline-none focus:border-[#C9847A] bg-white"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="text-xs text-[#1E2A3A]/40 block mb-1">
+                  Valor total (R$) <span className="text-[#C9847A]">*</span>
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={novoPacote.valorTotal}
+                  onChange={(e) => setNovoPacote((p) => ({ ...p, valorTotal: e.target.value }))}
+                  placeholder="1500,00"
+                  className="w-full h-9 px-3 text-sm border border-[#D4C5C0] rounded-md focus:outline-none focus:border-[#C9847A] bg-white"
+                />
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={aoAdicionarPacote}
+                disabled={salvandoPacote || !novoPacote.nome.trim() || !novoPacote.valorTotal}
+                className="px-4 py-1.5 bg-[#C9847A] hover:bg-[#B5706A] text-white rounded-md text-xs font-medium transition-all disabled:opacity-50"
+              >
+                {salvandoPacote ? "Salvando..." : "Criar pacote"}
+              </button>
+              <button
+                onClick={() => {
+                  setAdicionandoPacote(false);
+                  setNovoPacote({ nome: "", totalSessoes: "10", valorTotal: "" });
+                }}
+                className="px-4 py-1.5 border border-[#D4C5C0] text-[#1E2A3A]/60 rounded-md text-xs hover:text-[#1E2A3A] transition-colors"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            onClick={() => setAdicionandoPacote(true)}
+            className="flex items-center gap-1.5 text-xs text-[#1E2A3A]/50 hover:text-[#C9847A] transition-colors mt-2"
+          >
+            <Plus size={13} />
+            Novo pacote
+          </button>
+        )}
+      </section>
 
       {/* Sessões */}
       <section className="bg-white border border-[#D4C5C0]/60 rounded-lg p-6 mb-6">

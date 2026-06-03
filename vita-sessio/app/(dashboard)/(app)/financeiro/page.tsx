@@ -11,6 +11,7 @@ import {
   CircleDollarSign,
   Clock,
   Loader2,
+  FileDown,
 } from "lucide-react";
 import { obterHeadersAuth } from "@/lib/auth-client";
 
@@ -187,6 +188,7 @@ export default function PaginaFinanceiro() {
   const [filtro, setFiltro] = useState<FiltroStatus>("todos");
   const [gerandoPix, setGerandoPix] = useState<string | null>(null);
   const [marcandoPago, setMarcandoPago] = useState<string | null>(null);
+  const [baixandoReceita, setBaixandoReceita] = useState<string | null>(null);
   const [modalPix, setModalPix] = useState<{ cobranca: Cobranca; nomePaciente: string } | null>(null);
   const [erros, setErros] = useState<Record<string, string>>({});
 
@@ -263,6 +265,21 @@ export default function PaginaFinanceiro() {
       }));
     } finally {
       setGerandoPix(null);
+    }
+  }
+
+  async function baixarReceita(cobrancaId: string) {
+    setBaixandoReceita(cobrancaId);
+    try {
+      const headers = await obterHeaders();
+      const resp = await fetch(`/api/cobrancas/${cobrancaId}/receita`, { headers });
+      if (!resp.ok) return;
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank");
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } finally {
+      setBaixandoReceita(null);
     }
   }
 
@@ -492,14 +509,31 @@ export default function PaginaFinanceiro() {
                         </>
                       )}
 
-                      {/* Data de pagamento */}
-                      {jaPago && sessao.cobranca?.paidAt && (
-                        <span className="text-xs text-[#1E2A3A]/35">
-                          {new Date(sessao.cobranca.paidAt).toLocaleDateString(
-                            "pt-BR",
-                            { day: "2-digit", month: "2-digit" }
+                      {/* Data de pagamento + Receita PDF */}
+                      {jaPago && sessao.cobranca && (
+                        <div className="flex items-center gap-2">
+                          {sessao.cobranca.paidAt && (
+                            <span className="text-xs text-[#1E2A3A]/35">
+                              {new Date(sessao.cobranca.paidAt).toLocaleDateString(
+                                "pt-BR",
+                                { day: "2-digit", month: "2-digit" }
+                              )}
+                            </span>
                           )}
-                        </span>
+                          <button
+                            onClick={() => baixarReceita(sessao.cobranca!.id)}
+                            disabled={baixandoReceita === sessao.cobranca.id}
+                            title="Baixar Receita Saúde PDF"
+                            className="flex items-center gap-1 px-2.5 py-1.5 text-xs text-[#1E2A3A]/50 border border-[#D4C5C0] rounded-md hover:border-[#C9847A] hover:text-[#C9847A] transition-colors disabled:opacity-40"
+                          >
+                            {baixandoReceita === sessao.cobranca.id ? (
+                              <Loader2 size={11} className="animate-spin" />
+                            ) : (
+                              <FileDown size={11} />
+                            )}
+                            Receita PDF
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>

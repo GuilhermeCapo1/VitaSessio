@@ -39,6 +39,7 @@ model Profissional {
   auditLogs    AuditLog[]
   medicamentos Medicamento[]
   anamneses    Anamnese[]
+  pacotes      Pacote[]
 
   @@index([email])
 }
@@ -66,6 +67,7 @@ model Paciente {
   cobrancas      Cobranca[]
   medicamentos   Medicamento[]
   anamnese       Anamnese?
+  pacotes        Pacote[]
 
   @@index([profissionalId])
   @@index([nome])
@@ -178,6 +180,24 @@ model Medicamento {
 
   @@index([pacienteId])
   @@index([profissionalId])
+}
+
+model Pacote {
+  id             String       @id @default(uuid())
+  profissionalId String
+  profissional   Profissional @relation(fields: [profissionalId], references: [id])
+  pacienteId     String
+  paciente       Paciente     @relation(fields: [pacienteId], references: [id])
+  nome           String
+  totalSessoes   Int
+  sessoesUsadas  Int          @default(0)
+  valorTotal     Decimal      @db.Decimal(10, 2)
+  status         String       @default("ativo")
+  criadoEm       DateTime     @default(now())
+  atualizadoEm   DateTime     @updatedAt
+
+  @@index([profissionalId])
+  @@index([pacienteId])
 }
 
 model Anamnese {
