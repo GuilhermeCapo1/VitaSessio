@@ -140,8 +140,8 @@ export default function PaginaCadastro() {
                 {...register("nome")}
               />
               {errors.nome && (
-                <p className="text-sm text-[#C0392B]">
-                  <AlertCircle size={13} className="inline mr-1" />
+                <p className="text-sm text-[#C0392B] flex items-center gap-1">
+                  <AlertCircle size={13} />
                   {errors.nome.message}
                 </p>
               )}
@@ -160,8 +160,8 @@ export default function PaginaCadastro() {
                 onChange={aoDigitarCRP}
               />
               {errors.crp && (
-                <p className="text-sm text-[#C0392B]">
-                  <AlertCircle size={13} className="inline mr-1" />
+                <p className="text-sm text-[#C0392B] flex items-center gap-1">
+                  <AlertCircle size={13} />
                   {errors.crp.message}
                 </p>
               )}
@@ -179,8 +179,8 @@ export default function PaginaCadastro() {
                 {...register("email")}
               />
               {errors.email && (
-                <p className="text-sm text-[#C0392B]">
-                  <AlertCircle size={13} className="inline mr-1" />
+                <p className="text-sm text-[#C0392B] flex items-center gap-1">
+                  <AlertCircle size={13} />
                   {errors.email.message}
                 </p>
               )}
@@ -198,8 +198,8 @@ export default function PaginaCadastro() {
                 {...register("senha")}
               />
               {errors.senha && (
-                <p className="text-sm text-[#C0392B]">
-                  <AlertCircle size={13} className="inline mr-1" />
+                <p className="text-sm text-[#C0392B] flex items-center gap-1">
+                  <AlertCircle size={13} />
                   {errors.senha.message}
                 </p>
               )}
@@ -217,8 +217,8 @@ export default function PaginaCadastro() {
                 {...register("confirmarSenha")}
               />
               {errors.confirmarSenha && (
-                <p className="text-sm text-[#C0392B]">
-                  <AlertCircle size={13} className="inline mr-1" />
+                <p className="text-sm text-[#C0392B] flex items-center gap-1">
+                  <AlertCircle size={13} />
                   {errors.confirmarSenha.message}
                 </p>
               )}
@@ -244,15 +244,15 @@ export default function PaginaCadastro() {
               </label>
             </div>
             {errors.consentimento && (
-              <p className="text-sm text-[#C0392B]">
-                <AlertCircle size={13} className="inline mr-1" />
+              <p className="text-sm text-[#C0392B] flex items-center gap-1">
+                <AlertCircle size={13} />
                 {errors.consentimento.message}
               </p>
             )}
 
             {erroServidor && (
-              <p className="text-sm text-[#C0392B]">
-                <AlertCircle size={13} className="inline mr-1" />
+              <p className="text-sm text-[#C0392B] flex items-center gap-1">
+                <AlertCircle size={13} />
                 {erroServidor}
               </p>
             )}

@@ -19,17 +19,23 @@ export default function PaginaPacientes() {
   const [pacientes, setPacientes] = useState<Paciente[]>([]);
   const [busca, setBusca] = useState("");
   const [carregando, setCarregando] = useState(true);
+  const [erroCarregamento, setErroCarregamento] = useState<string | null>(null);
 
   const buscarPacientes = useCallback(async (termo: string) => {
+    setErroCarregamento(null);
     const headers = await obterHeadersAuth();
     const url = termo
       ? `/api/pacientes?q=${encodeURIComponent(termo)}`
       : "/api/pacientes";
-    const resp = await fetch(url, {
-      headers,
-    });
-    if (resp.ok) setPacientes(await resp.json());
-    setCarregando(false);
+    try {
+      const resp = await fetch(url, { headers });
+      if (!resp.ok) throw new Error("Falha ao carregar pacientes");
+      setPacientes(await resp.json());
+    } catch {
+      setErroCarregamento("Não foi possível carregar os pacientes. Verifique sua conexão.");
+    } finally {
+      setCarregando(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -92,7 +98,27 @@ export default function PaginaPacientes() {
       </div>
 
       {carregando ? (
-        <p className="text-[#1E2A3A]/30 text-sm">Carregando...</p>
+        <div className="divide-y divide-[#D4C5C0]/40 border border-[#D4C5C0]/60 rounded-lg bg-white overflow-hidden">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-4 px-5 py-4">
+              <div className="w-9 h-9 rounded-full bg-[#D4C5C0]/40 animate-pulse shrink-0" />
+              <div className="flex-1 space-y-2">
+                <div className="h-3 bg-[#D4C5C0]/40 rounded animate-pulse w-2/5" />
+                <div className="h-2.5 bg-[#D4C5C0]/40 rounded animate-pulse w-1/4" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : erroCarregamento ? (
+        <div className="flex flex-col items-center justify-center py-20 text-center">
+          <p className="text-[#C0392B] text-sm mb-3">{erroCarregamento}</p>
+          <button
+            onClick={() => buscarPacientes(busca)}
+            className="text-sm text-[#C9847A] hover:underline underline-offset-4"
+          >
+            Tentar novamente
+          </button>
+        </div>
       ) : pacientes.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
           <div className="w-14 h-14 rounded-full bg-[#D4C5C0]/30 flex items-center justify-center mb-4">

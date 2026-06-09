@@ -191,6 +191,7 @@ export default function PaginaFinanceiro() {
   const [baixandoReceita, setBaixandoReceita] = useState<string | null>(null);
   const [modalPix, setModalPix] = useState<{ cobranca: Cobranca; nomePaciente: string } | null>(null);
   const [erros, setErros] = useState<Record<string, string>>({});
+  const [erroCarregamento, setErroCarregamento] = useState<string | null>(null);
 
   const obterHeaders = useCallback(async () => {
     return await obterHeadersAuth();
@@ -198,15 +199,22 @@ export default function PaginaFinanceiro() {
 
   const carregar = useCallback(async () => {
     setCarregando(true);
+    setErroCarregamento(null);
     const headers = await obterHeaders();
     const inicio = mes.toISOString().slice(0, 10);
     const fim = fimDomes(mes).toISOString().slice(0, 10);
-    const resp = await fetch(
-      `/api/sessoes?inicio=${inicio}&fim=${fim}&incluirCobranca=true`,
-      { headers }
-    );
-    if (resp.ok) setSessoes(await resp.json());
-    setCarregando(false);
+    try {
+      const resp = await fetch(
+        `/api/sessoes?inicio=${inicio}&fim=${fim}&incluirCobranca=true`,
+        { headers }
+      );
+      if (!resp.ok) throw new Error("Falha ao carregar dados financeiros");
+      setSessoes(await resp.json());
+    } catch {
+      setErroCarregamento("Não foi possível carregar os dados financeiros. Verifique sua conexão.");
+    } finally {
+      setCarregando(false);
+    }
   }, [mes, obterHeaders]);
 
   useEffect(() => {
@@ -406,8 +414,25 @@ export default function PaginaFinanceiro() {
       {/* Lista de sessões */}
       <div className="bg-white border border-[#D4C5C0]/60 rounded-xl overflow-hidden">
         {carregando ? (
-          <div className="px-5 py-10 text-center text-sm text-[#1E2A3A]/30">
-            Carregando...
+          <div className="divide-y divide-[#D4C5C0]/30">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="px-5 py-3.5 flex items-center gap-4">
+                <div className="h-3 w-16 bg-[#D4C5C0]/40 rounded animate-pulse" />
+                <div className="h-3 flex-1 bg-[#D4C5C0]/40 rounded animate-pulse" />
+                <div className="h-3 w-20 bg-[#D4C5C0]/40 rounded animate-pulse" />
+                <div className="h-5 w-16 bg-[#D4C5C0]/40 rounded-full animate-pulse" />
+              </div>
+            ))}
+          </div>
+        ) : erroCarregamento ? (
+          <div className="px-5 py-10 text-center">
+            <p className="text-[#C0392B] text-sm mb-3">{erroCarregamento}</p>
+            <button
+              onClick={carregar}
+              className="text-sm text-[#C9847A] hover:underline underline-offset-4"
+            >
+              Tentar novamente
+            </button>
           </div>
         ) : sessoesFiltradas.length === 0 ? (
           <div className="px-5 py-10 text-center text-sm text-[#1E2A3A]/35">

@@ -110,8 +110,8 @@ export default function PaginaLogin() {
                 {...register("email")}
               />
               {errors.email && (
-                <p className="text-sm text-[#C0392B]">
-                  <AlertCircle size={13} className="inline mr-1" />
+                <p className="text-sm text-[#C0392B] flex items-center gap-1">
+                  <AlertCircle size={13} />
                   {errors.email.message}
                 </p>
               )}
@@ -132,8 +132,8 @@ export default function PaginaLogin() {
                 {...register("senha")}
               />
               {errors.senha && (
-                <p className="text-sm text-[#C0392B]">
-                  <AlertCircle size={13} className="inline mr-1" />
+                <p className="text-sm text-[#C0392B] flex items-center gap-1">
+                  <AlertCircle size={13} />
                   {errors.senha.message}
                 </p>
               )}
@@ -148,8 +148,8 @@ export default function PaginaLogin() {
             </div>
 
             {erroServidor && (
-              <p className="text-sm text-[#C0392B]">
-                <AlertCircle size={13} className="inline mr-1" />
+              <p className="text-sm text-[#C0392B] flex items-center gap-1">
+                <AlertCircle size={13} />
                 {erroServidor}
               </p>
             )}

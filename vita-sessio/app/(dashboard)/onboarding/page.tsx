@@ -189,8 +189,8 @@ export default function PaginaOnboarding() {
                 ))}
               </select>
               {errors.especialidade && (
-                <p className="text-sm text-[#C0392B]">
-                  <AlertCircle size={13} className="inline mr-1" />
+                <p className="text-sm text-[#C0392B] flex items-center gap-1">
+                  <AlertCircle size={13} />
                   {errors.especialidade.message}
                 </p>
               )}
@@ -240,8 +240,8 @@ export default function PaginaOnboarding() {
                 {...register("registroProfissional")}
               />
               {errors.registroProfissional && (
-                <p className="text-sm text-[#C0392B]">
-                  <AlertCircle size={13} className="inline mr-1" />
+                <p className="text-sm text-[#C0392B] flex items-center gap-1">
+                  <AlertCircle size={13} />
                   {errors.registroProfissional.message}
                 </p>
               )}
@@ -261,8 +261,8 @@ export default function PaginaOnboarding() {
                 {...register("valorSessaoPadrao")}
               />
               {errors.valorSessaoPadrao && (
-                <p className="text-sm text-[#C0392B]">
-                  <AlertCircle size={13} className="inline mr-1" />
+                <p className="text-sm text-[#C0392B] flex items-center gap-1">
+                  <AlertCircle size={13} />
                   {errors.valorSessaoPadrao.message}
                 </p>
               )}
@@ -282,8 +282,8 @@ export default function PaginaOnboarding() {
                 {...register("duracaoPadraoMin")}
               />
               {errors.duracaoPadraoMin && (
-                <p className="text-sm text-[#C0392B]">
-                  <AlertCircle size={13} className="inline mr-1" />
+                <p className="text-sm text-[#C0392B] flex items-center gap-1">
+                  <AlertCircle size={13} />
                   {errors.duracaoPadraoMin.message}
                 </p>
               )}
@@ -341,8 +341,8 @@ export default function PaginaOnboarding() {
             </div>
 
             {erroServidor && (
-              <p className="text-sm text-[#C0392B]">
-                <AlertCircle size={13} className="inline mr-1" />
+              <p className="text-sm text-[#C0392B] flex items-center gap-1">
+                <AlertCircle size={13} />
                 {erroServidor}
               </p>
             )}

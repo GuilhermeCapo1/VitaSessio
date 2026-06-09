@@ -67,6 +67,7 @@ export default function PaginaAgenda() {
   const [inicioSemana, setInicioSemana] = useState<Date>(() => segundaFeira(new Date()));
   const [sessoes, setSessoes] = useState<Sessao[]>([]);
   const [carregando, setCarregando] = useState(false);
+  const [erroCarregamento, setErroCarregamento] = useState<string | null>(null);
   const [modalAberto, setModalAberto] = useState(false);
   const [dataModalInicial, setDataModalInicial] = useState<Date | undefined>();
   const [sessaoParaEditar, setSessaoParaEditar] = useState<SessaoParaEditar | null>(null);
@@ -129,17 +130,24 @@ export default function PaginaAgenda() {
 
   const carregarSessoes = useCallback(async (inicio: Date) => {
     setCarregando(true);
-    const headers = await obterHeadersAuth();
-    const [respSessoes, respProf] = await Promise.all([
-      fetch(`/api/sessoes?inicio=${formatarData(inicio)}`, { headers }),
-      fetch("/api/profissionais/eu", { headers }),
-    ]);
-    if (respSessoes.ok) setSessoes(await respSessoes.json());
-    if (respProf.ok) {
-      const prof = await respProf.json();
-      if (prof.horariosDisponiveis) setHorariosDisponiveis(prof.horariosDisponiveis);
+    setErroCarregamento(null);
+    try {
+      const headers = await obterHeadersAuth();
+      const [respSessoes, respProf] = await Promise.all([
+        fetch(`/api/sessoes?inicio=${formatarData(inicio)}`, { headers }),
+        fetch("/api/profissionais/eu", { headers }),
+      ]);
+      if (!respSessoes.ok) throw new Error("Falha ao carregar sessões");
+      setSessoes(await respSessoes.json());
+      if (respProf.ok) {
+        const prof = await respProf.json();
+        if (prof.horariosDisponiveis) setHorariosDisponiveis(prof.horariosDisponiveis);
+      }
+    } catch {
+      setErroCarregamento("Não foi possível carregar a agenda. Verifique sua conexão.");
+    } finally {
+      setCarregando(false);
     }
-    setCarregando(false);
   }, []);
 
   useEffect(() => {
@@ -313,8 +321,21 @@ export default function PaginaAgenda() {
         </div>
       </div>
 
+      {/* Erro ao carregar agenda */}
+      {erroCarregamento && (
+        <div className="mb-4 px-4 py-3 rounded-lg bg-red-50 border border-red-100 flex items-center justify-between gap-4">
+          <p className="text-sm text-[#C0392B]">{erroCarregamento}</p>
+          <button
+            onClick={() => carregarSessoes(inicioSemana)}
+            className="text-sm text-[#C9847A] hover:underline underline-offset-4 shrink-0"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      )}
+
       {/* Grade semanal */}
-      <div ref={gridRef} className="flex-1 overflow-auto rounded-xl border border-[#D4C5C0] bg-white">
+      <div ref={gridRef} className="flex-1 overflow-auto rounded-xl border border-[#D4C5C0] bg-white relative">
         <div
           className="grid min-w-[700px]"
           style={{
@@ -527,8 +548,12 @@ export default function PaginaAgenda() {
         </div>
 
         {carregando && (
-          <div className="absolute inset-0 flex items-center justify-center bg-white/60">
-            <p className="text-sm text-[#1E2A3A]/50">Carregando...</p>
+          <div className="absolute inset-0 bg-white/70 flex items-center justify-center">
+            <div className="flex gap-2.5">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="w-20 h-14 rounded bg-[#D4C5C0]/40 animate-pulse" />
+              ))}
+            </div>
           </div>
         )}
       </div>
